@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgroGestión Pro — Módulo Ganadero</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #f4f7f5; color: #1e293b; }
+    .tab-active { background-color: #78350f; color: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+    .tab-inactive { color: #fef3c7; }
+    .tab-inactive:hover { background-color: rgba(255,255,255,0.12); color: #ffffff; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Banner -->
+  <div id="toast-box" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Header -->
+  <header class="bg-amber-950 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-600 flex items-center justify-center text-xl shadow-inner">🐄</div>
+        <div>
+          <h1 class="font-bold text-base sm:text-lg tracking-tight">AgroGestión Pro — Módulo Ganadero</h1>
+          <p class="text-xs text-amber-200">8 Firmas · 16 Establecimientos · <span id="hdr-count" class="font-bold text-white">0</span> movimientos</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex flex-wrap items-center gap-1 bg-amber-900/80 p-1 rounded-xl">
+        <button type="button" onclick="switchTab('carga')" id="btn-tab-carga" class="tab-active px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">➕ Carga de movimientos</button>
+        <button type="button" onclick="switchTab('stock')" id="btn-tab-stock" class="tab-inactive px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">📊 Stock y Categorías</button>
+        <button type="button" onclick="switchTab('indicadores')" id="btn-tab-indicadores" class="tab-inactive px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">📈 Indicadores y Carga (EV/ha)</button>
+        <button type="button" onclick="switchTab('historial')" id="btn-tab-historial" class="tab-inactive px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">📋 Ver todos los movimientos</button>
+      </nav>
+
+      <!-- Export Actions -->
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="exportCSV()" class="bg-amber-700 hover:bg-amber-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer">⬇️ CSV</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1">
+
+    <!-- =================================================================== -->
+    <!-- TAB 1: CARGA DE MOVIMIENTOS GANADEROS                               -->
+    <!-- =================================================================== -->
+    <section id="tab-carga" class="space-y-6">
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+        <span>🛠️ <b>Entorno aislado de Ganadería (`ganaderia.html`):</b> Este archivo funciona de forma independiente al módulo de lluvias (`index.html`). Definamos juntos qué planillas, categorías e indicadores vamos a cargar acá.</span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Carga Individual de Movimiento -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+          <h2 class="font-bold text-slate-800 text-base">🐄 Carga de Movimiento / Existencia</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Firma</label>
+              <select id="mov-empresa" onchange="populateMovCampos()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Establecimiento</label>
+              <select id="mov-campo" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha</label>
+              <input type="date" id="mov-fecha" value="2026-12-01" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de Evento</label>
+              <select id="mov-tipo" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium">
+                <option value="Stock Inicial / Recuento">Stock Inicial / Recuento</option>
+                <option value="Compra">Compra</option>
+                <option value="Venta">Venta</option>
+                <option value="Nacimiento / Destete">Nacimiento / Destete</option>
+                <option value="Mortandad / Consumo">Mortandad / Consumo</option>
+                <option value="Traslado Interno">Traslado Interno</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Categoría</label>
+              <select id="mov-categoria" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium">
+                <option value="Vacas">Vacas</option>
+                <option value="Vaquillonas">Vaquillonas</option>
+                <option value="Toros">Toros</option>
+                <option value="Terneros">Terneros</option>
+                <option value="Terneras">Terneras</option>
+                <option value="Novillitos">Novillitos</option>
+                <option value="Novillos">Novillos</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Cantidad de Cabezas</label>
+              <input type="number" id="mov-cabezas" placeholder="Ej: 120" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Peso Promedio (kg/cab)</label>
+              <input type="number" step="0.1" id="mov-peso" placeholder="Ej: 380" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Observaciones</label>
+              <input type="text" id="mov-obs" placeholder="Ej: Tropa Lote 4 / Consignatario" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <button type="button" onclick="saveMovement()" class="w-full bg-amber-700 hover:bg-amber-600 text-white font-bold py-2.5 rounded-xl text-sm transition cursor-pointer">Guardar Movimiento</button>
+        </div>
+
+        <!-- Resumen Rápido por Firma -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+          <h2 class="font-bold text-slate-800 text-base">📋 Estructura Lista para Configurar</h2>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Este módulo ya comparte las <b>8 firmas y 16 establecimientos</b> del panel de lluvias para que luego puedan convivir en un menú unificado.
+          </p>
+          <ul class="text-xs text-slate-600 space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <li>• <b>Existencias por categoría:</b> Vacas, Vaquillonas, Toros, Terneros/as, Novillitos y Novillos.</li>
+            <li>• <b>Movimientos:</b> Altas (compras, nacimientos), bajas (ventas, mortandad) y traslados entre campos.</li>
+            <li>• <b>Indicadores:</b> Kilos totales en pie, peso promedio por categoría, % preñez/destete y carga animal (cab/ha o EV/ha).</li>
+            <li>• <b>Importación:</b> Podemos adaptar el lector para las planillas de hacienda que uses actualmente.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: STOCK Y CATEGORÍAS                                           -->
+    <!-- =================================================================== -->
+    <section id="tab-stock" class="hidden space-y-6">
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center gap-4">
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-slate-400">Firma / Empresa</label>
+          <select id="stock-empresa" onchange="renderStock()" class="mt-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-800"></select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+          <span class="text-xs font-bold text-slate-400 uppercase">Total Cabezas</span>
+          <div id="kpi-total-cab" class="text-2xl font-extrabold text-amber-900 mt-1">0 cab</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+          <span class="text-xs font-bold text-slate-400 uppercase">Biomasa Total Estimada</span>
+          <div id="kpi-total-kg" class="text-2xl font-extrabold text-emerald-800 mt-1">0 kg</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+          <span class="text-xs font-bold text-slate-400 uppercase">Peso Promedio Rodeo</span>
+          <div id="kpi-prom-kg" class="text-2xl font-extrabold text-slate-800 mt-1">0 kg/cab</div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-200">
+          <h2 class="font-bold text-slate-800 text-sm">Matriz de Existencias por Establecimiento y Categoría</h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-600 uppercase font-bold border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-2.5">Establecimiento</th>
+                <th class="px-2 py-2.5 text-right">Vacas</th>
+                <th class="px-2 py-2.5 text-right">Vaquill.</th>
+                <th class="px-2 py-2.5 text-right">Toros</th>
+                <th class="px-2 py-2.5 text-right">Terneros</th>
+                <th class="px-2 py-2.5 text-right">Terneras</th>
+                <th class="px-2 py-2.5 text-right">Novillitos</th>
+                <th class="px-2 py-2.5 text-right">Novillos</th>
+                <th class="px-3 py-2.5 text-right bg-amber-50 text-amber-950">Total Cab.</th>
+              </tr>
+            </thead>
+            <tbody id="stock-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: INDICADORES Y CARGA                                          -->
+    <!-- =================================================================== -->
+    <section id="tab-indicadores" class="hidden space-y-6">
+      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+        <h2 class="font-bold text-slate-800 text-sm mb-3">Distribución de Cabezas por Categoría</h2>
+        <div class="h-64">
+          <canvas id="catChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: HISTORIAL DE MOVIMIENTOS                                     -->
+    <!-- =================================================================== -->
+    <section id="tab-historial" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto max-h-[540px]">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 text-slate-600 uppercase font-bold sticky top-0">
+              <tr>
+                <th class="px-4 py-3">Fecha</th>
+                <th class="px-4 py-3">Firma</th>
+                <th class="px-4 py-3">Establecimiento</th>
+                <th class="px-4 py-3">Evento</th>
+                <th class="px-4 py-3">Categoría</th>
+                <th class="px-4 py-3 text-right">Cabezas</th>
+                <th class="px-4 py-3 text-right">Peso Prom.</th>
+                <th class="px-4 py-3">Observación</th>
+                <th class="px-4 py-3 text-center">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="hist-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const CAMPOS = [
+      { id: 1, empresa: 'Franca Molina', nombre: 'San José', localidad: 'Chascomús' },
+      { id: 2, empresa: 'Franca Molina', nombre: 'El Carmen', localidad: 'Lonquimay' },
+      { id: 3, empresa: 'La Pachamama', nombre: 'Santa Ana', localidad: 'Lonquimay' },
+      { id: 4, empresa: 'Tala', nombre: 'Santa Cecilia', localidad: 'J.J. Almeyra (Navarro)' },
+      { id: 5, empresa: 'Tala', nombre: 'San Agustín', localidad: 'Mercedes' },
+      { id: 6, empresa: 'Estrada Agropecuaria', nombre: 'San Miguel del Monte - La Florencia', localidad: 'San Miguel del Monte' },
+      { id: 7, empresa: 'Estrada Agropecuaria', nombre: 'San Miguel del Monte - La Lomada', localidad: 'San Miguel del Monte' },
+      { id: 8, empresa: 'Estrada Agropecuaria', nombre: 'San Miguel del Monte - Santa Rita', localidad: 'San Miguel del Monte' },
+      { id: 9, empresa: 'Estrada Agropecuaria', nombre: 'La Marielena', localidad: 'Cañuelas' },
+      { id: 10, empresa: 'Cardive', nombre: 'Las Pajas', localidad: 'Rauch' },
+      { id: 11, empresa: 'Rincón de la Laguna', nombre: 'Durazno Chico', localidad: 'Rauch' },
+      { id: 12, empresa: 'Rincón de la Laguna', nombre: 'La Felicitas', localidad: 'Rauch' },
+      { id: 13, empresa: 'Rincón de la Laguna', nombre: 'Santa María del Monte', localidad: 'Rauch' },
+      { id: 14, empresa: 'La Pintoresca', nombre: 'Tambo', localidad: 'Parada Robles' },
+      { id: 15, empresa: 'La Pintoresca', nombre: 'Pascanas', localidad: 'Pascanas (Córdoba)' },
+      { id: 16, empresa: 'El Vaivén SA', nombre: 'El Vaivén', localidad: 'Warnes (Bragado)' }
+    ];
+
+    const CATEGORIAS = ['Vacas', 'Vaquillonas', 'Toros', 'Terneros', 'Terneras', 'Novillitos', 'Novillos'];
+    const STORAGE_KEY = 'agroganaderia_v1';
+    let movements = [];
+    let catChartInstance = null;
+
+    function showToast(msg, type = 'success') {
+      const box = document.getElementById('toast-box');
+      const el = document.createElement('div');
+      el.className = `${type === 'error' ? 'bg-red-900 border-red-700' : 'bg-amber-900 border-amber-700'} text-white border px-4 py-3 rounded-xl shadow-lg text-xs font-semibold transition-opacity duration-300 pointer-events-auto`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3000);
+    }
+
+    function loadMovements() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        movements = saved ? JSON.parse(saved) : [];
+      } catch (e) { movements = []; }
+      document.getElementById('hdr-count').textContent = movements.length;
+    }
+
+    function saveMovements() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(movements));
+      document.getElementById('hdr-count').textContent = movements.length;
+    }
+
+    function switchTab(tab) {
+      ['carga', 'stock', 'indicadores', 'historial'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('btn-tab-' + t).className = (t === tab ? 'tab-active' : 'tab-inactive') + ' px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer';
+      });
+      if (tab === 'stock') renderStock();
+      if (tab === 'indicadores') renderIndicators();
+      if (tab === 'historial') renderHistory();
+    }
+
+    function initSelectors() {
+      const empresas = [...new Set(CAMPOS.map(c => c.empresa))];
+      const movEmp = document.getElementById('mov-empresa');
+      const stockEmp = document.getElementById('stock-empresa');
+      stockEmp.add(new Option('Todas las Firmas (8)', 'ALL'));
+      empresas.forEach(emp => {
+        movEmp.add(new Option(emp, emp));
+        stockEmp.add(new Option(emp, emp));
+      });
+      populateMovCampos();
+    }
+
+    function populateMovCampos() {
+      const emp = document.getElementById('mov-empresa').value;
+      const sel = document.getElementById('mov-campo');
+      sel.innerHTML = '';
+      CAMPOS.filter(c => c.empresa === emp).forEach(c => sel.add(new Option(c.nombre, c.id)));
+    }
+
+    function saveMovement() {
+      const campoId = parseInt(document.getElementById('mov-campo').value);
+      const fecha = document.getElementById('mov-fecha').value;
+      const tipo = document.getElementById('mov-tipo').value;
+      const categoria = document.getElementById('mov-categoria').value;
+      const cabezas = parseInt(document.getElementById('mov-cabezas').value);
+      const peso = parseFloat(document.getElementById('mov-peso').value) || 0;
+      const obs = document.getElementById('mov-obs').value.trim();
+
+      if (!fecha || isNaN(cabezas) || cabezas <= 0) {
+        showToast('Ingresá una fecha y una cantidad válida de cabezas.', 'error');
+        return;
+      }
+      const sign = (tipo === 'Venta' || tipo === 'Mortandad / Consumo') ? -1 : 1;
+      movements.push({
+        id: Date.now(),
+        campoId,
+        fecha,
+        tipo,
+        categoria,
+        cabezas: cabezas * sign,
+        peso,
+        obs
+      });
+      saveMovements();
+      document.getElementById('mov-cabezas').value = '';
+      document.getElementById('mov-peso').value = '';
+      document.getElementById('mov-obs').value = '';
+      showToast('Movimiento ganadero guardado.');
+    }
+
+    function renderStock() {
+      const empFilter = document.getElementById('stock-empresa').value;
+      const targetCampos = empFilter === 'ALL' ? CAMPOS : CAMPOS.filter(c => c.empresa === empFilter);
+      const targetIds = new Set(targetCampos.map(c => c.id));
+      const filteredMovs = movements.filter(m => targetIds.has(m.campoId));
+
+      let totalCab = 0;
+      let totalKg = 0;
+      filteredMovs.forEach(m => {
+        totalCab += m.cabezas;
+        totalKg += m.cabezas * (m.peso || 0);
+      });
+
+      document.getElementById('kpi-total-cab').textContent = `${totalCab.toLocaleString('es-AR')} cab`;
+      document.getElementById('kpi-total-kg').textContent = `${Math.round(totalKg).toLocaleString('es-AR')} kg`;
+      document.getElementById('kpi-prom-kg').textContent = totalCab > 0 ? `${(totalKg / totalCab).toFixed(1)} kg/cab` : '0 kg/cab';
+
+      document.getElementById('stock-body').innerHTML = targetCampos.map(c => {
+        const cMovs = filteredMovs.filter(m => m.campoId === c.id);
+        let rowTotal = 0;
+        const cells = CATEGORIAS.map(cat => {
+          const sum = cMovs.filter(m => m.categoria === cat).reduce((s, m) => s + m.cabezas, 0);
+          rowTotal += sum;
+          return `<td class="px-2 py-2.5 text-right ${sum === 0 ? 'text-slate-300' : 'text-slate-700 font-medium'}">${sum}</td>`;
+        }).join('');
+        return `<tr class="hover:bg-amber-50/50">
+          <td class="px-3 py-2.5 font-semibold text-slate-800">${c.nombre} <span class="block text-[10px] text-slate-400 font-normal">${c.empresa}</span></td>
+          ${cells}
+          <td class="px-3 py-2.5 text-right font-bold bg-amber-50/70 text-amber-950">${rowTotal}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderIndicators() {
+      const totalsByCat = CATEGORIAS.map(cat =>
+        movements.filter(m => m.categoria === cat).reduce((s, m) => s + m.cabezas, 0)
+      );
+      const ctx = document.getElementById('catChart').getContext('2d');
+      if (catChartInstance) catChartInstance.destroy();
+      catChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: CATEGORIAS,
+          datasets: [{ label: 'Cabezas en Stock', data: totalsByCat, backgroundColor: '#b45309', borderRadius: 6 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function renderHistory() {
+      const sorted = [...movements].sort((a, b) => b.fecha.localeCompare(a.fecha));
+      document.getElementById('hist-body').innerHTML = sorted.map(m => {
+        const c = CAMPOS.find(x => x.id === m.campoId);
+        return `<tr class="hover:bg-slate-50">
+          <td class="px-4 py-2 font-mono text-slate-700">${m.fecha}</td>
+          <td class="px-4 py-2 text-slate-500">${c ? c.empresa : '-'}</td>
+          <td class="px-4 py-2 font-semibold text-slate-800">${c ? c.nombre : '-'}</td>
+          <td class="px-4 py-2 text-slate-600">${m.tipo}</td>
+          <td class="px-4 py-2 font-medium text-amber-900">${m.categoria}</td>
+          <td class="px-4 py-2 text-right font-bold ${m.cabezas >= 0 ? 'text-emerald-700' : 'text-red-600'}">${m.cabezas}</td>
+          <td class="px-4 py-2 text-right text-slate-500">${m.peso ? m.peso + ' kg' : '-'}</td>
+          <td class="px-4 py-2 text-slate-500">${m.obs || '-'}</td>
+          <td class="px-4 py-2 text-center"><button type="button" onclick="deleteMov(${m.id})" class="text-red-500 hover:text-red-700 font-semibold cursor-pointer">Eliminar</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function deleteMov(id) {
+      movements = movements.filter(m => m.id !== id);
+      saveMovements();
+      renderHistory();
+      showToast('Movimiento eliminado.');
+    }
+
+    function exportCSV() {
+      const header = 'empresa,campo,fecha,tipo,categoria,cabezas,peso_promedio,observaciones\n';
+      const body = movements.map(m => {
+        const c = CAMPOS.find(x => x.id === m.campoId);
+        return `"${c ? c.empresa : ''}","${c ? c.nombre : ''}",${m.fecha},"${m.tipo}","${m.categoria}",${m.cabezas},${m.peso},"${m.obs}"`;
+      }).join('\n');
+      const blob = new Blob([header + body], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'AgroGanaderia_Movimientos.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    loadMovements();
+    initSelectors();
+  </script>
+</body>
+</html>
