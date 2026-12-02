@@ -11,6 +11,7 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
+  <!-- Header Principal Campo-Hub -->
   <header class="bg-slate-900 text-white shadow-md">
     <div class="max-w-6xl mx-auto px-4 py-5 flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3.5">
@@ -28,14 +29,17 @@
     </div>
   </header>
 
+  <!-- Contenido Principal -->
   <main class="max-w-6xl w-full mx-auto px-4 py-10 flex-1 space-y-8">
     <div>
       <h2 class="text-lg sm:text-xl font-bold text-slate-800">Seleccioná un módulo de gestión</h2>
       <p class="text-xs sm:text-sm text-slate-500 mt-1">Cada sección opera de forma independiente y comparte el catálogo maestro de firmas y establecimientos.</p>
     </div>
 
+    <!-- Grilla de Módulos -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 
+      <!-- Módulo 1: Registro de Lluvias (Operativo) -->
       <a href="/lluvias/" class="group bg-white rounded-2xl p-6 shadow-sm border border-slate-200 hover:border-emerald-500 hover:shadow-md transition flex flex-col justify-between">
         <div>
           <div class="flex items-center justify-between mb-4">
@@ -53,6 +57,7 @@
         </div>
       </a>
 
+      <!-- Módulo 2: Novedades Ganaderas (En construcción) -->
       <a href="/ganaderia/" class="group bg-white rounded-2xl p-6 shadow-sm border border-slate-200 hover:border-amber-500 hover:shadow-md transition flex flex-col justify-between">
         <div>
           <div class="flex items-center justify-between mb-4">
@@ -70,6 +75,7 @@
         </div>
       </a>
 
+      <!-- Módulo 3: Cosechas e Insumos (Próximamente) -->
       <div class="bg-slate-50 rounded-2xl p-6 border border-dashed border-slate-300 flex flex-col justify-between opacity-75">
         <div>
           <div class="flex items-center justify-between mb-4">
@@ -89,6 +95,7 @@
     </div>
   </main>
 
+  <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-400">
     Campo-Hub · Arquitectura modular estática desplegada en Vercel
   </footer>
