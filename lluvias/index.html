@@ -1,335 +1,1505 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Registro de Lluvias</title>
-
-  <!-- Supabase & Chart.js CDNs -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgroLluvias Pro — Gestión Pluviométrica</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
-    :root {
-      var(--primary): #0369a1; 
-      var(--primary-light): #0ea5e9;
-      var(--accent): #0284c7;
-      var(--bg): #f0f9ff;
-      var(--card-bg): #ffffff;
-      var(--text): #1f2937;
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #f4f7f5; color: #1e293b; }
+    .leaflet-container { z-index: 10; border-radius: 0.75rem; }
+    .tab-active { background-color: #065f46; color: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+    .tab-inactive { color: #d1fae5; }
+    .tab-inactive:hover { background-color: rgba(255,255,255,0.12); color: #ffffff; }
+    .rain-pill-label {
+      background: rgba(6, 78, 59, 0.92);
+      border: 1.5px solid #6ee7b7;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+      white-space: nowrap;
     }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background-color: var(--bg); color: var(--text); padding-bottom: 50px; }
-
-    /* HEADER Y NAVEGACIÓN */
-    header { background-color: #0369a1; color: white; padding: 12px 16px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
-    .header-top { display: flex; justify-content: space-between; align-items: center; }
-    .header-title { font-size: 17px; font-weight: bold; }
-    .btn-nav-back { background: rgba(255,255,255,0.25); color: white; border: none; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
-    .btn-nav-back:hover { background: rgba(255,255,255,0.4); }
-
-    /* CONTAINERS Y CARDS */
-    .container { padding: 12px; max-width: 980px; margin: 0 auto; }
-    .card { background: var(--card-bg); border-radius: 8px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid #e0f2fe; }
-    .card-title { font-size: 15px; font-weight: bold; color: #0369a1; margin-bottom: 10px; border-bottom: 2px solid #e0f2fe; padding-bottom: 6px; }
-
-    /* MENÚ CARÁTULA */
-    .menu-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 10px; }
-    @media (min-width: 600px) { .menu-grid { grid-template-columns: 1fr 1fr; } }
-    
-    .menu-card-btn {
-      background: #ffffff; border: 2px solid #e0f2fe; border-radius: 12px; padding: 20px 14px;
-      text-align: center; cursor: pointer; transition: all 0.2s ease; display: flex;
-      flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    .rain-pill-zero {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid #94a3b8;
+      color: #e2e8f0;
+      font-weight: 600;
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 9999px;
+      white-space: nowrap;
     }
-    .menu-card-btn:hover { border-color: #0369a1; background: #f0f9ff; transform: translateY(-2px); }
-    .menu-icon { font-size: 36px; }
-    .menu-title { font-size: 15px; font-weight: bold; color: #0369a1; }
-    .menu-desc { font-size: 12px; color: #6b7280; line-height: 1.3; }
-
-    /* FORMULARIOS Y GRILLAS */
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-    .form-group { margin-bottom: 12px; }
-    label { display: block; font-size: 11px; font-weight: bold; color: #4b5563; margin-bottom: 4px; text-transform: uppercase; }
-    input, select, textarea { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; }
-    .btn-submit { width: 100%; background: #0369a1; color: white; border: none; padding: 12px; border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; }
-
-    /* TABLAS */
-    .report-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
-    .report-table th, .report-table td { border: 1px solid #e0f2fe; padding: 10px 8px; text-align: left; }
-    .report-table th { background: #f0f9ff; font-weight: bold; color: #0369a1; }
-
-    /* KPIS */
-    .kpi-card { background: #f0f9ff; border: 1px solid #bae6fd; padding: 14px; border-radius: 6px; text-align: center; }
-    .kpi-val { font-size: 24px; font-weight: bold; color: #0369a1; }
-    .kpi-lbl { font-size: 11px; color: #0284c7; text-transform: uppercase; font-weight: bold; margin-top: 4px; }
-
-    .chart-container { position: relative; height: 320px; width: 100%; margin: 15px 0; }
-    .hidden { display: none !important; }
+    .leaflet-tooltip.rain-pill-label::before,
+    .leaflet-tooltip.rain-pill-zero::before { display: none; }
   </style>
 </head>
-<body>
+<body class="min-h-screen flex flex-col">
 
-  <header>
-    <div class="header-top">
-      <div class="header-title">🌧️ Central de Lluvias</div>
+  <!-- Toast Notification Banner (No alert/confirm) -->
+  <div id="toast-box" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Header -->
+  <header class="bg-emerald-950 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center text-xl shadow-inner">🌧️</div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="font-bold text-base sm:text-lg tracking-tight">AgroLluvias Pro — Beta Consolidada</h1>
+          </div>
+          <p class="text-xs text-emerald-300">8 Firmas · 16 Establecimientos · <span id="hdr-count" class="font-bold text-white">0</span> registros</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex flex-wrap items-center gap-1 bg-emerald-900/80 p-1 rounded-xl">
+        <button type="button" onclick="switchTab('carga')" id="btn-tab-carga" class="tab-active px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">➕ Carga de registros</button>
+        <button type="button" onclick="switchTab('dashboard')" id="btn-tab-dashboard" class="tab-inactive px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">📊 Precipitaciones acumuladas</button>
+        <button type="button" onclick="switchTab('mapa')" id="btn-tab-mapa" class="tab-inactive px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">🛰️ Distribución regional</button>
+        <button type="button" onclick="switchTab('historial')" id="btn-tab-historial" class="tab-inactive px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">📋 Ver todos los registros</button>
+      </nav>
+
+      <!-- Export Actions -->
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="exportCSV()" class="bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer">⬇️ CSV</button>
+        <button type="button" onclick="exportSQL()" class="bg-slate-800 hover:bg-slate-700 text-emerald-200 text-xs font-semibold px-3 py-1.5 rounded-lg border border-emerald-700/50 transition cursor-pointer">🗄️ SQL</button>
+      </div>
     </div>
   </header>
 
-  <div class="container">
+  <!-- Main Content -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1">
 
-    <!-- 1. MENÚ PRINCIPAL -->
-    <div id="secMenuPrincipal">
-      <div class="card">
-        <div class="card-title">🏠 Menú Principal</div>
-        <div class="menu-grid">
-          <div class="menu-card-btn" onclick="abrirSeccionRegistro()">
-            <span class="menu-icon">💧</span>
-            <div class="menu-title">1. Registrar Lluvia</div>
-            <div class="menu-desc">Cargar los milímetros caídos por lote/campo en una fecha.</div>
+    <!-- =================================================================== -->
+    <!-- TAB 1: PRECIPITACIONES ACUMULADAS                                   -->
+    <!-- =================================================================== -->
+    <section id="tab-dashboard" class="hidden space-y-6">
+      <!-- Filter Bar -->
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-400">Modo de Período</label>
+            <select id="dash-mode" onchange="onModeChange()" class="mt-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-800">
+              <option value="calendario">Año Calendario (Ene - Dic)</option>
+              <option value="campania">Campaña Agrícola (Jul - Jun)</option>
+            </select>
           </div>
-          <div class="menu-card-btn" onclick="abrirSeccionReportes()">
-            <span class="menu-icon">📊</span>
-            <div class="menu-title">2. Reportes e Historial</div>
-            <div class="menu-desc">Ver gráficos interactivos, acumulados mensuales y análisis.</div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-400">Período</label>
+            <select id="dash-period" onchange="renderDashboard()" class="mt-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-800"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-400">Firma / Empresa</label>
+            <select id="dash-empresa" onchange="onEmpresaFilterChange()" class="mt-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-800"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-400">Establecimiento / Campo</label>
+            <select id="dash-campo" onchange="renderDashboard()" class="mt-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-800"></select>
           </div>
         </div>
+        <div class="text-xs text-slate-500 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl">
+          💡 Hacé clic en cualquier fila de la tabla para ver su curva histórica mensual.
+        </div>
+      </div>
+
+      <!-- 4 KPI Cards (Mes en curso, Últimos 30 días, Año Calendario, Campaña Actual) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-400 uppercase">Mes en Curso (Nov 2026)</span>
+            <span class="text-[10px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full" id="kpi-scope-1">Firma</span>
+          </div>
+          <div id="kpi-month-val" class="text-2xl font-extrabold text-emerald-900 mt-1">0 mm</div>
+          <div id="kpi-month-hist" class="text-xs text-slate-500 mt-1">Prom. histórico Nov: -</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-400 uppercase">Últimos 30 Días</span>
+            <span class="text-[10px] font-semibold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full">18/10 – 17/11</span>
+          </div>
+          <div id="kpi-30d-val" class="text-2xl font-extrabold text-indigo-700 mt-1">0 mm</div>
+          <div class="text-xs text-slate-400 mt-1">Acumulado móvil reciente</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-400 uppercase">Año Calendario (2026)</span>
+            <span class="text-[10px] font-semibold bg-sky-50 text-sky-700 px-2 py-0.5 rounded-full">Ene–Nov</span>
+          </div>
+          <div id="kpi-year-val" class="text-2xl font-extrabold text-sky-700 mt-1">0 mm</div>
+          <div id="kpi-year-hist" class="text-xs text-slate-500 mt-1">Prom. histórico Ene–Nov: -</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-400 uppercase">Campaña Actual (2026-2027)</span>
+            <span class="text-[10px] font-semibold bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full">Jul–Nov</span>
+          </div>
+          <div id="kpi-camp-val" class="text-2xl font-extrabold text-amber-600 mt-1">0 mm</div>
+          <div id="kpi-camp-hist" class="text-xs text-slate-500 mt-1">Prom. histórico Jul–Nov: -</div>
+        </div>
+      </div>
+
+      <!-- Monthly Bar Chart with Historical Toggle -->
+      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div>
+            <h2 id="chart-main-title" class="font-bold text-slate-800 text-sm">Lluvias Mensuales por Mes (mm)</h2>
+            <span id="chart-cutoff-badge" class="hidden inline-block mt-1 text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-0.5 rounded-full"></span>
+          </div>
+          <label class="inline-flex items-center gap-2 bg-slate-50 hover:bg-slate-100 border border-slate-300 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 cursor-pointer select-none transition">
+            <input type="checkbox" id="toggle-hist-bar" checked onchange="renderDashboard()" class="w-4 h-4 accent-emerald-700 rounded cursor-pointer" />
+            <span>Incluir promedio mensual histórico</span>
+          </label>
+        </div>
+        <div class="h-64 w-full">
+          <canvas id="barChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Matrix Table -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-slate-800 text-sm">Matriz Mensual por Establecimiento</h2>
+            <p id="matrix-cutoff-note" class="text-[11px] text-slate-500 mt-0.5">Valores en milímetros (mm)</p>
+          </div>
+          <span class="text-xs text-slate-400">Valores en milímetros (mm)</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead id="matrix-head" class="bg-slate-100 text-slate-600 uppercase font-bold border-b border-slate-200"></thead>
+            <tbody id="matrix-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: CARGA DE REGISTROS                                           -->
+    <!-- =================================================================== -->
+    <section id="tab-carga" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Carga Individual -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+          <h2 class="font-bold text-slate-800 text-base">🌧️ Carga Individual (con reglas automáticas)</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Firma</label>
+              <select id="single-empresa" onchange="populateSingleCampos()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Establecimiento</label>
+              <select id="single-campo" onchange="checkLinkedRule()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha</label>
+              <input type="date" id="single-fecha" value="2026-11-17" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Milímetros (mm)</label>
+              <input type="number" step="0.1" id="single-mm" placeholder="Ej: 24.5" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Observaciones (opcional)</label>
+            <input type="text" id="single-obs" placeholder="Ej: Tormenta eléctrica / Chaparrón nocturno" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div id="linked-alert" class="hidden bg-amber-50 border border-amber-300 text-amber-900 text-xs p-3 rounded-xl"></div>
+          <button type="button" onclick="saveSingleRecord()" class="w-full bg-emerald-700 hover:bg-emerald-600 text-white font-bold py-2.5 rounded-xl text-sm transition cursor-pointer">Guardar Registro</button>
+        </div>
+
+        <!-- Bulk Paste / Excel Import -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+          <h2 class="font-bold text-slate-800 text-base">📥 Importador Masivo (Excel / Pegar Tabla)</h2>
+          <p class="text-xs text-slate-500">Subí un archivo <b>.xlsx / .csv</b> o pegá columnas desde Excel con formato: <code class="bg-slate-100 px-1.5 py-0.5 rounded">Campo | Fecha (AAAA-MM-DD o DD/MM/AAAA) | Milímetros | Obs</code></p>
+          <input type="file" id="excel-upload" accept=".xlsx,.xls,.csv" onchange="handleFileUpload(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer" />
+          <textarea id="bulk-text" rows="5" placeholder="Santa Ana&#9;2026-11-15&#9;32&#10;San Agustín&#9;2026-11-15&#9;18" class="w-full border border-slate-300 rounded-xl p-3 text-xs font-mono"></textarea>
+          <button type="button" onclick="processBulkText()" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-bold py-2.5 rounded-xl text-sm transition cursor-pointer">Procesar e Incorporar Datos</button>
+        </div>
+      </div>
+
+      <!-- Carga Rápida Multi-Campo -->
+      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-bold text-slate-800 text-base">⛈️ Carga Rápida por Frente de Tormenta (Multi-Campo)</h2>
+            <p class="text-xs text-slate-500">Cargá en una sola operación los milímetros de todos los campos afectados en una fecha.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-600">Fecha del evento:</label>
+            <input type="date" id="multi-fecha" value="2026-11-17" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm font-semibold" />
+          </div>
+        </div>
+        <div id="multi-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3"></div>
+        <button type="button" onclick="saveMultiRecords()" class="bg-emerald-700 hover:bg-emerald-600 text-white font-bold px-6 py-2.5 rounded-xl text-sm transition cursor-pointer">Guardar Todos los Campos Cargados</button>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: DISTRIBUCIÓN REGIONAL                                        -->
+    <!-- =================================================================== -->
+    <section id="tab-mapa" class="hidden space-y-5">
+      <!-- Barra de Filtros del Mapa (Empresa, Campo y Rango de Fechas Campaña 26-27) -->
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="font-bold text-slate-800 text-base">🛰️ Distribución regional — Campaña en Curso (2026-2027)</h2>
+            <p class="text-xs text-slate-500">Visualización exclusiva de eventos de la campaña actual (<span id="map-period-label" class="font-bold text-emerald-700"></span>).</p>
+          </div>
+          <button type="button" onclick="resetMapBounds()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-xl transition cursor-pointer">Centrar Campos Filtrados</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+          <!-- Filtro Firma -->
+          <div class="md:col-span-3">
+            <label class="block text-[11px] font-bold uppercase text-slate-400">Firma / Empresa</label>
+            <select id="map-empresa" onchange="onMapEmpresaChange()" class="mt-1 w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800">
+              <option value="ALL">Todas las Firmas (8)</option>
+            </select>
+          </div>
+
+          <!-- Filtro Campo -->
+          <div class="md:col-span-3">
+            <label class="block text-[11px] font-bold uppercase text-slate-400">Establecimiento / Campo</label>
+            <select id="map-campo" onchange="initOrUpdateMap()" class="mt-1 w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800">
+              <option value="ALL">Todos los Campos (12)</option>
+            </select>
+          </div>
+
+          <!-- Atajos con tilde + Calendario rango tipo aerolínea -->
+          <div class="md:col-span-6 space-y-2">
+            <label class="block text-[11px] font-bold uppercase text-slate-400">Período de Análisis (Solo Campaña 2026-2027)</label>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex items-center gap-1.5 bg-slate-50 hover:bg-emerald-50 border border-slate-300 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                <input type="checkbox" id="chk-map-7d" onchange="selectMapPreset('7d')" class="w-3.5 h-3.5 accent-emerald-700 rounded cursor-pointer" />
+                <span>Últimos 7 días</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 bg-slate-50 hover:bg-emerald-50 border border-slate-300 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                <input type="checkbox" id="chk-map-30d" onchange="selectMapPreset('30d')" class="w-3.5 h-3.5 accent-emerald-700 rounded cursor-pointer" />
+                <span>Últimos 30 días</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 bg-slate-50 hover:bg-emerald-50 border border-slate-300 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                <input type="checkbox" id="chk-map-camp" checked onchange="selectMapPreset('camp')" class="w-3.5 h-3.5 accent-emerald-700 rounded cursor-pointer" />
+                <span>Inicio de campaña</span>
+              </label>
+              <div class="flex-1 min-w-[205px] relative">
+                <input type="text" id="map-date-range" readonly placeholder="📅 Personalizar Desde – Hasta" class="w-full bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-300 text-emerald-950 rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer focus:outline-none" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Contenedor del Mapa Satelital -->
+      <div class="bg-white p-2 rounded-2xl shadow-sm border border-slate-200">
+        <div id="map" class="w-full h-[500px]"></div>
+      </div>
+
+      <!-- Listado Ranking de Campos Ordenado por mm Acumulados -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-slate-800 text-sm">Ranking de Establecimientos por Lluvia Acumulada</h3>
+            <p id="map-ranking-subtitle" class="text-xs text-slate-500 mt-0.5">Ordenado de mayor a menor milimetraje en el rango seleccionado</p>
+          </div>
+          <span id="map-ranking-count" class="text-xs font-semibold bg-emerald-50 text-emerald-800 px-3 py-1 rounded-full">12 establecimientos</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-600 uppercase font-bold border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3 w-12 text-center">#</th>
+                <th class="px-4 py-3">Firma / Empresa</th>
+                <th class="px-4 py-3">Establecimiento</th>
+                <th class="px-4 py-3">Localidad</th>
+                <th class="px-4 py-3 text-center">Eventos</th>
+                <th class="px-4 py-3 text-right">Acumulado Período</th>
+                <th class="px-4 py-3 text-center">Ubicar</th>
+              </tr>
+            </thead>
+            <tbody id="map-ranking-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: HISTORIAL                                                    -->
+    <!-- =================================================================== -->
+    <section id="tab-historial" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <select id="hist-campo" onchange="renderHistory()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-medium">
+            <option value="ALL">Todos los Campos (16)</option>
+          </select>
+          <select id="hist-year" onchange="renderHistory()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-medium">
+            <option value="ALL">Todos los Años</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="hist-count" class="text-xs font-medium text-slate-500"></span>
+          <button type="button" id="btn-restore-base" onclick="handleRestoreClick()" class="text-xs bg-red-50 hover:bg-red-100 text-red-700 font-semibold px-3 py-1.5 rounded-xl border border-red-200 transition cursor-pointer">Restaurar Base Inicial</button>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto max-h-[540px]">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 text-slate-600 uppercase font-bold sticky top-0">
+              <tr>
+                <th class="px-4 py-3">Fecha</th>
+                <th class="px-4 py-3">Firma</th>
+                <th class="px-4 py-3">Establecimiento</th>
+                <th class="px-4 py-3 text-right">Milímetros</th>
+                <th class="px-4 py-3">Tipo / Observación</th>
+                <th class="px-4 py-3 text-center">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="hist-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Detalle Histórico de Campo -->
+  <div id="field-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b pb-3">
+        <div>
+          <h3 id="modal-title" class="font-bold text-lg text-slate-800"></h3>
+          <p id="modal-sub" class="text-xs text-slate-500"></p>
+        </div>
+        <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-bold leading-none cursor-pointer">&times;</button>
+      </div>
+      <div class="h-64">
+        <canvas id="modalChart"></canvas>
       </div>
     </div>
-
-    <!-- 2. REGISTRO DE LLUVIA -->
-    <div id="secRegistro" class="hidden">
-      <div style="margin-bottom:12px;">
-        <button type="button" class="btn-nav-back" style="background:#4b5563;" onclick="volverAlMenu()">⬅️ Volver al Menú</button>
-      </div>
-
-      <div class="card">
-        <div class="card-title">💧 Cargar Nuevo Registro de Lluvia</div>
-        <form id="formCargarLluvia" onsubmit="guardarRegistro(event)">
-          <div class="grid-3">
-            <div class="form-group">
-              <label>Campo / Lote *</label>
-              <select id="r_campo" required></select>
-            </div>
-            <div class="form-group">
-              <label>Fecha de la Lluvia *</label>
-              <input type="date" id="r_fecha" required>
-            </div>
-            <div class="form-group">
-              <label>Milímetros Caídos (mm) *</label>
-              <input type="number" id="r_mm" step="0.5" placeholder="Ej: 15.5" required>
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Observaciones (Opcional)</label>
-            <input type="text" id="r_obs" placeholder="Ej: Lluvia fuerte, caminos con barro...">
-          </div>
-          <button type="submit" class="btn-submit">💾 Guardar Registro</button>
-        </form>
-      </div>
-
-      <div class="card">
-        <div class="card-title">📋 Últimos Registros Cargados</div>
-        <div id="tablaUltimosRegistros"></div>
-      </div>
-    </div>
-
-    <!-- 3. REPORTES Y GRÁFICOS -->
-    <div id="secReportes" class="hidden">
-      <div style="margin-bottom:12px;">
-        <button type="button" class="btn-nav-back" style="background:#4b5563;" onclick="volverAlMenu()">⬅️ Volver al Menú</button>
-      </div>
-
-      <div class="grid-2" style="margin-bottom: 12px;">
-        <div class="kpi-card">
-          <div class="kpi-val" id="kpiAcumuladoGeneral">0 mm</div>
-          <div class="kpi-lbl">Acumulado General (Año)</div>
-        </div>
-        <div class="kpi-card" style="background:#eff6ff; border-color:#bfdbfe;">
-          <div class="kpi-val" id="kpiMejorCampo">-</div>
-          <div class="kpi-lbl" style="color:#1d4ed8;">Campo con más lluvia</div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">📈 Historial de Lluvias (Acumulado por Campo)</div>
-        <div class="chart-container">
-          <canvas id="chartLluvias"></canvas>
-        </div>
-      </div>
-    </div>
-
   </div>
 
   <script>
-    // ==========================================
-    // ⚙️ CONFIGURACIÓN Y DATOS
-    // ==========================================
-    let sb = null;
-    const SUPABASE_URL = 'https://qsbvpqvudrmlqxrobscd.supabase.co'; 
-    const SUPABASE_KEY = 'sb_publishable_vufiPkM7BC5p82wmyxt7ng_4sUvFOH4';
-
-    if (SUPABASE_URL) {
-      sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    }
-
+    // 1. MASTER DATA: 8 FIRMS & 16 GEOLOCATED FIELDS
     const CAMPOS = [
-      { id: 1, nombre: "Estancia La Paz" },
-      { id: 2, nombre: "Lote Los Pinos" },
-      { id: 3, nombre: "Campo Norte" }
+      { id: 1, empresa: 'Franca Molina', nombre: 'San José', localidad: 'Chascomús', lat: -35.7673322, lng: -58.1746573 },
+      { id: 2, empresa: 'Franca Molina', nombre: 'El Carmen', localidad: 'Lonquimay', lat: -36.6850000, lng: -63.5680000 },
+      { id: 3, empresa: 'La Pachamama', nombre: 'Santa Ana', localidad: 'Lonquimay', lat: -36.6896907, lng: -63.5731919 },
+      { id: 4, empresa: 'Tala', nombre: 'Santa Cecilia', localidad: 'J.J. Almeyra (Navarro)', lat: -34.9696576, lng: -59.5856716 },
+      { id: 5, empresa: 'Tala', nombre: 'San Agustín', localidad: 'Mercedes', lat: -34.8477308, lng: -59.3451827 },
+      { id: 6, empresa: 'Estrada Agropecuaria', nombre: 'San Miguel del Monte - La Florencia', localidad: 'San Miguel del Monte', lat: -35.4603996, lng: -58.913791 },
+      { id: 7, empresa: 'Estrada Agropecuaria', nombre: 'San Miguel del Monte - La Lomada', localidad: 'San Miguel del Monte', lat: -35.5517393, lng: -58.9364219 },
+      { id: 8, empresa: 'Estrada Agropecuaria', nombre: 'San Miguel del Monte - Santa Rita', localidad: 'San Miguel del Monte', lat: -35.3657977, lng: -58.898006 },
+      { id: 9, empresa: 'Estrada Agropecuaria', nombre: 'La Marielena', localidad: 'Cañuelas', lat: -35.1378045, lng: -58.6163782 },
+      { id: 10, empresa: 'Cardive', nombre: 'Las Pajas', localidad: 'Rauch', lat: -36.976015, lng: -58.8390832 },
+      { id: 11, empresa: 'Rincón de la Laguna', nombre: 'Durazno Chico', localidad: 'Rauch', lat: -36.9308549, lng: -59.0031301 },
+      { id: 12, empresa: 'Rincón de la Laguna', nombre: 'La Felicitas', localidad: 'Rauch', lat: -36.9696555, lng: -58.8827224 },
+      { id: 13, empresa: 'Rincón de la Laguna', nombre: 'Santa María del Monte', localidad: 'Rauch', lat: -36.964929, lng: -58.8898262 },
+      { id: 14, empresa: 'La Pintoresca', nombre: 'Tambo', localidad: 'Parada Robles', lat: -34.3673536, lng: -59.1641758 },
+      { id: 15, empresa: 'La Pintoresca', nombre: 'Pascanas', localidad: 'Pascanas (Córdoba)', lat: -33.240682, lng: -63.097047 },
+      { id: 16, empresa: 'El Vaivén SA', nombre: 'El Vaivén', localidad: 'Warnes (Bragado)', lat: -34.8809521, lng: -60.4673933 }
     ];
 
-    let REGISTROS_LLUVIA = [
-      { id: 1, campo_id: 1, fecha: "2026-10-15", mm: 25, obs: "Lluvia mansa" },
-      { id: 2, campo_id: 2, fecha: "2026-10-15", mm: 32, obs: "" },
-      { id: 3, campo_id: 1, fecha: "2026-10-28", mm: 12.5, obs: "Chaparrones aislados" },
-      { id: 4, campo_id: 3, fecha: "2026-11-01", mm: 45, obs: "Tormenta fuerte" }
+    const OBS_LABELS = [
+      'Mensual histórico',
+      'Diario 2026',
+      'Dato específico pluviómetro (2025)',
+      'Registro diario 2026 (tomado de Santa María del Monte)',
+      'Dato específico del pluviómetro del campo'
     ];
 
-    let chartInstance = null;
+    const RAW_INITIAL = [
+      // Pascanas (134 históricos + 27 diarios 2026 = 161 registros)
+      [15,"2011-03-01",45,0],[15,"2011-08-01",9,0],[15,"2011-09-01",12,0],[15,"2011-10-01",171,0],[15,"2011-11-01",8,0],[15,"2012-01-01",60,0],[15,"2012-02-01",80,0],[15,"2012-08-01",33,0],[15,"2012-09-01",128,0],[15,"2012-10-01",293,0],[15,"2012-11-01",134,0],[15,"2012-12-01",120,0],[15,"2013-01-01",63,0],[15,"2013-02-01",102,0],[15,"2013-03-01",41,0],[15,"2013-04-01",23,0],[15,"2013-10-01",157,0],[15,"2013-11-01",227,0],[15,"2013-12-01",70,0],[15,"2014-01-01",58,0],[15,"2014-02-01",214,0],[15,"2014-03-01",88,0],[15,"2014-04-01",174,0],[15,"2014-05-01",45,0],[15,"2014-09-01",47,0],[15,"2014-10-01",132,0],[15,"2014-11-01",82,0],[15,"2014-12-01",169,0],[15,"2015-01-01",128,0],[15,"2015-02-01",370,0],[15,"2015-03-01",199,0],[15,"2015-04-01",181,0],[15,"2015-07-01",53,0],[15,"2015-08-01",26,0],[15,"2015-09-01",41,0],[15,"2015-10-01",71,0],[15,"2015-11-01",126,0],[15,"2015-12-01",140,0],[15,"2016-01-01",214,0],[15,"2016-02-01",323,0],[15,"2016-03-01",110,0],[15,"2016-04-01",131,0],[15,"2016-06-01",47,0],[15,"2016-07-01",21,0],[15,"2016-09-01",19,0],[15,"2016-10-01",198,0],[15,"2016-11-01",11,0],[15,"2016-12-01",86,0],[15,"2017-01-01",96,0],[15,"2017-02-01",108,0],[15,"2017-03-01",25,0],[15,"2017-04-01",133,0],[15,"2017-06-01",99,0],[15,"2017-07-01",12,0],[15,"2017-09-01",71,0],[15,"2017-10-01",59,0],[15,"2017-11-01",67,0],[15,"2017-12-01",239,0],[15,"2018-01-01",73,0],[15,"2018-02-01",7,0],[15,"2018-03-01",78,0],[15,"2018-04-01",110,0],[15,"2018-05-01",129,0],[15,"2018-06-01",15,0],[15,"2018-08-01",16,0],[15,"2018-09-01",27,0],[15,"2018-10-01",58,0],[15,"2018-11-01",170,0],[15,"2018-12-01",133,0],[15,"2019-01-01",213,0],[15,"2019-02-01",8,0],[15,"2019-03-01",137,0],[15,"2019-04-01",122,0],[15,"2019-05-01",15,0],[15,"2019-06-01",23,0],[15,"2019-09-01",17,0],[15,"2019-10-01",58,0],[15,"2019-11-01",40,0],[15,"2019-12-01",113,0],[15,"2020-01-01",106,0],[15,"2020-02-01",179,0],[15,"2020-03-01",80,0],[15,"2020-04-01",10,0],[15,"2020-09-01",20,0],[15,"2020-10-01",96,0],[15,"2020-11-01",34,0],[15,"2020-12-01",93,0],[15,"2021-01-01",196,0],[15,"2021-02-01",49,0],[15,"2021-03-01",98,0],[15,"2021-04-01",61,0],[15,"2021-05-01",31,0],[15,"2021-08-01",3,0],[15,"2021-09-01",53,0],[15,"2021-10-01",63,0],[15,"2021-11-01",174,0],[15,"2021-12-01",43,0],[15,"2022-01-01",116,0],[15,"2022-02-01",102,0],[15,"2022-03-01",98,0],[15,"2022-04-01",47,0],[15,"2022-08-01",28,0],[15,"2022-09-01",14,0],[15,"2022-10-01",46,0],[15,"2022-11-01",103,0],[15,"2022-12-01",37,0],[15,"2023-01-01",91,0],[15,"2023-02-01",48,0],[15,"2023-03-01",60,0],[15,"2023-04-01",23,0],[15,"2023-05-01",2,0],[15,"2023-06-01",15,0],[15,"2023-07-01",14,0],[15,"2023-09-01",42,0],[15,"2023-10-01",88,0],[15,"2023-11-01",131,0],[15,"2023-12-01",80,0],[15,"2024-01-01",184,0],[15,"2024-02-01",154,0],[15,"2024-03-01",43,0],[15,"2024-04-01",180,0],[15,"2024-08-01",7,0],[15,"2024-10-01",167,0],[15,"2024-11-01",55,0],[15,"2024-12-01",82,0],[15,"2025-01-01",3,0],[15,"2025-02-01",95,0],[15,"2025-03-01",59,0],[15,"2025-04-01",68,0],[15,"2025-07-01",41,0],[15,"2025-08-01",178,0],[15,"2025-09-01",45,0],[15,"2025-11-01",86,0],[15,"2025-12-01",98,0],
+      // Pascanas 2026 (27 eventos diarios exactos = 642 mm)
+      [15,"2026-01-25",19,1],
+      [15,"2026-02-05",3,1],[15,"2026-02-09",6,1],[15,"2026-02-16",26,1],[15,"2026-02-19",39,1],[15,"2026-02-22",6,1],
+      [15,"2026-03-03",32,1],[15,"2026-03-06",5,1],[15,"2026-03-07",8,1],[15,"2026-03-14",30,1],[15,"2026-03-16",19,1],[15,"2026-03-21",23,1],
+      [15,"2026-04-01",46,1],[15,"2026-04-04",13,1],[15,"2026-04-06",20,1],[15,"2026-04-14",58,1],[15,"2026-04-18",18,1],[15,"2026-04-21",11,1],
+      [15,"2026-05-07",27,1],
+      [15,"2026-06-08",34,1],
+      [15,"2026-07-23",12,1],
+      [15,"2026-09-10",21,1],
+      [15,"2026-10-01",17,1],[15,"2026-10-08",2,1],[15,"2026-10-15",6,1],[15,"2026-10-22",24,1],
+      [15,"2026-11-03",38,1],[15,"2026-11-07",6,1],[15,"2026-11-11",5,1],[15,"2026-11-13",3,1],[15,"2026-11-16",65,1],
+      // La Felicitas (296 registros)
+      [12,"2004-07-01",38,0],[12,"2004-08-01",131,0],[12,"2004-09-01",57,0],[12,"2004-10-01",45,0],[12,"2004-11-01",30,0],[12,"2004-12-01",69,0],[12,"2005-01-01",89,0],[12,"2005-02-01",116,0],[12,"2005-03-01",125,0],[12,"2005-04-01",8,0],[12,"2005-05-01",24,0],[12,"2005-06-01",83,0],[12,"2005-07-01",32,0],[12,"2005-08-01",0,0],[12,"2005-09-01",40,0],[12,"2005-10-01",124,0],[12,"2005-11-01",44,0],[12,"2005-12-01",166,0],[12,"2006-01-01",235,0],[12,"2006-02-01",75,0],[12,"2006-03-01",0,0],[12,"2006-04-01",7,0],[12,"2006-05-01",0,0],[12,"2006-06-01",110,0],[12,"2006-07-01",12,0],[12,"2006-08-01",26,0],[12,"2006-09-01",205,0],[12,"2006-10-01",140,0],[12,"2006-11-01",14,0],[12,"2006-12-01",29,0],[12,"2007-01-01",31,0],[12,"2007-02-01",101,0],[12,"2007-03-01",171,0],[12,"2007-04-01",38,0],[12,"2007-05-01",23,0],[12,"2007-06-01",18,0],[12,"2007-07-01",32,0],[12,"2007-08-01",78,0],[12,"2007-09-01",26,0],[12,"2007-10-01",52,0],[12,"2007-11-01",13,0],[12,"2007-12-01",18,0],[12,"2008-01-01",11,0],[12,"2008-02-01",198,0],[12,"2008-03-01",62,0],[12,"2008-04-01",5,0],[12,"2008-05-01",21,0],[12,"2008-06-01",28,0],[12,"2008-07-01",74,0],[12,"2008-08-01",13,0],[12,"2008-09-01",57,0],[12,"2008-10-01",40,0],[12,"2008-11-01",161,0],[12,"2008-12-01",175,0],[12,"2009-01-01",10,0],[12,"2009-02-01",23,0],[12,"2009-03-01",78,0],[12,"2009-04-01",0,0],[12,"2009-05-01",177,0],[12,"2009-06-01",38,0],[12,"2009-07-01",114,0],[12,"2009-08-01",19,0],[12,"2009-09-01",184,0],[12,"2009-10-01",64,0],[12,"2009-11-01",77,0],[12,"2009-12-01",37,0],[12,"2010-01-01",17,0],[12,"2010-02-01",103,0],[12,"2010-03-01",142,0],[12,"2010-04-01",35,0],[12,"2010-05-01",42,0],[12,"2010-06-01",39,0],[12,"2010-07-01",36,0],[12,"2010-08-01",0,0],[12,"2010-09-01",56,0],[12,"2010-10-01",25,0],[12,"2010-11-01",104,0],[12,"2010-12-01",18,0],[12,"2011-01-01",277,0],[12,"2011-02-01",79,0],[12,"2011-03-01",5,0],[12,"2011-04-01",49,0],[12,"2011-05-01",20,0],[12,"2011-06-01",62,0],[12,"2011-07-01",0,0],[12,"2011-08-01",237,0],[12,"2011-09-01",91,0],[12,"2011-10-01",91,0],[12,"2011-11-01",56,0],[12,"2011-12-01",189,0],[12,"2012-01-01",70,0],[12,"2012-02-01",81,0],[12,"2012-03-01",140,0],[12,"2012-04-01",65,0],[12,"2012-05-01",93,0],[12,"2012-06-01",23,0],[12,"2012-07-01",15,0],[12,"2012-08-01",0,0],[12,"2012-09-01",77,0],[12,"2012-10-01",84,0],[12,"2012-11-01",72,0],[12,"2012-12-01",53,0],[12,"2013-01-01",30,0],[12,"2013-02-01",28,0],[12,"2013-03-01",177,0],[12,"2013-04-01",118,0],[12,"2013-05-01",58,0],[12,"2013-06-01",6,0],[12,"2013-07-01",101,0],[12,"2013-08-01",152,0],[12,"2013-09-01",86,0],[12,"2013-10-01",79,0],[12,"2013-11-01",139,0],[12,"2013-12-01",41,0],[12,"2014-01-01",155,0],[12,"2014-02-01",182,0],[12,"2014-03-01",188,0],[12,"2014-04-01",148,0],[12,"2014-05-01",84,0],[12,"2014-06-01",83,0],[12,"2014-07-01",80,0],[12,"2014-08-01",238,0],[12,"2014-09-01",9,0],[12,"2014-10-01",81,0],[12,"2014-11-01",91,0],[12,"2014-12-01",28,0],[12,"2015-01-01",76,0],[12,"2015-02-01",101,0],[12,"2015-03-01",7,0],[12,"2015-04-01",111,0],[12,"2015-05-01",69,0],[12,"2015-06-01",24,0],[12,"2015-07-01",72,0],[12,"2015-08-01",2,0],[12,"2015-09-01",52,0],[12,"2015-10-01",72,0],[12,"2015-11-01",7,0],[12,"2015-12-01",58,0],[12,"2016-01-01",75,0],[12,"2016-02-01",263,0],[12,"2016-03-01",48,0],[12,"2016-04-01",80,0],[12,"2016-05-01",22,0],[12,"2016-06-01",29,0],[12,"2016-07-01",85,0],[12,"2016-08-01",97,0],[12,"2016-09-01",58,0],[12,"2016-10-01",47,0],[12,"2016-11-01",44,0],[12,"2016-12-01",19,0],[12,"2017-01-01",103,0],[12,"2017-02-01",156,0],[12,"2017-03-01",72,0],[12,"2017-04-01",305,0],[12,"2017-05-01",190,0],[12,"2017-06-01",20,0],[12,"2017-07-01",80,0],[12,"2017-08-01",36,0],[12,"2017-09-01",136,0],[12,"2017-10-01",35,0],[12,"2017-11-01",156,0],[12,"2017-12-01",128,0],[12,"2018-01-01",61,0],[12,"2018-02-01",63,0],[12,"2018-03-01",66,0],[12,"2018-04-01",145,0],[12,"2018-05-01",67,0],[12,"2018-06-01",68,0],[12,"2018-07-01",25,0],[12,"2018-08-01",0,0],[12,"2018-09-01",10,0],[12,"2018-10-01",109,0],[12,"2018-11-01",65,0],[12,"2018-12-01",87,0],[12,"2019-01-01",127,0],[12,"2019-02-01",37,0],[12,"2019-03-01",58,0],[12,"2019-04-01",79,0],[12,"2019-05-01",38,0],[12,"2019-06-01",156,0],[12,"2019-07-01",22,0],[12,"2019-08-01",9,0],[12,"2019-09-01",34,0],[12,"2019-10-01",168,0],[12,"2019-11-01",52,0],[12,"2019-12-01",0,0],[12,"2020-01-01",90,0],[12,"2020-02-01",138,0],[12,"2020-03-01",40,0],[12,"2020-04-01",228,0],[12,"2020-05-01",0,0],[12,"2020-06-01",40,0],[12,"2020-07-01",18,0],[12,"2020-08-01",22,0],[12,"2020-09-01",113,0],[12,"2020-10-01",8,0],[12,"2020-11-01",38,0],[12,"2020-12-01",8,0],[12,"2021-01-01",126,0],[12,"2021-02-01",66,0],[12,"2021-03-01",190,0],[12,"2021-04-01",47,0],[12,"2021-05-01",58,0],[12,"2021-06-01",8,0],[12,"2021-07-01",51,0],[12,"2021-08-01",24,0],[12,"2021-09-01",16,0],[12,"2021-10-01",5,0],[12,"2021-11-01",67,0],[12,"2021-12-01",38,0],[12,"2022-01-01",174,0],[12,"2022-02-01",73,0],[12,"2022-03-01",55,0],[12,"2022-04-01",108,0],[12,"2022-05-01",0,0],[12,"2022-06-01",2,0],[12,"2022-07-01",63,0],[12,"2022-08-01",36,0],[12,"2022-09-01",17,0],[12,"2022-10-01",32,0],[12,"2022-11-01",72,0],[12,"2022-12-01",228,0],[12,"2023-01-01",117,0],[12,"2023-02-01",93,0],[12,"2023-03-01",75,0],[12,"2023-04-01",7,0],[12,"2023-05-01",125,0],[12,"2023-06-01",14,0],[12,"2023-07-01",8,0],[12,"2023-08-01",82,0],[12,"2023-09-01",7,0],[12,"2023-10-01",43,0],[12,"2023-11-01",197,0],[12,"2023-12-01",65,0],[12,"2024-01-01",17,0],[12,"2024-02-01",178,0],[12,"2024-03-01",134,0],[12,"2024-04-01",88,0],[12,"2024-05-01",8,0],[12,"2024-06-01",0,0],[12,"2024-07-01",119,0],[12,"2024-08-01",71,0],[12,"2024-09-01",100,0],[12,"2024-10-01",25,0],[12,"2024-11-01",56,0],[12,"2024-12-01",77,0],[12,"2025-01-01",43,2],[12,"2025-02-01",79.5,2],[12,"2025-03-01",142,2],[12,"2025-04-01",29,2],[12,"2025-05-01",168,2],[12,"2025-06-01",9,2],[12,"2025-07-01",120,2],[12,"2025-08-01",74.5,2],[12,"2025-09-01",96,2],[12,"2025-10-01",99,2],[12,"2025-11-01",54,2],[12,"2025-12-01",80,2],[12,"2026-01-07",5,1],[12,"2026-01-13",3,1],[12,"2026-01-15",2,1],[12,"2026-02-01",3,1],[12,"2026-02-05",3,1],[12,"2026-02-15",22,1],[12,"2026-02-23",24,1],[12,"2026-03-03",4,1],[12,"2026-03-17",11,1],[12,"2026-03-21",55,1],[12,"2026-03-29",24,1],[12,"2026-03-31",33,1],[12,"2026-04-03",10,1],[12,"2026-04-20",10,1],[12,"2026-04-21",67,1],[12,"2026-05-06",23,1],[12,"2026-05-07",5,1],[12,"2026-06-05",31,1],[12,"2026-06-13",3,1],[12,"2026-06-19",14,1],[12,"2026-07-05",4,1],[12,"2026-07-11",15,1],[12,"2026-07-16",2,1],[12,"2026-07-19",5,1],[12,"2026-07-31",4,1],[12,"2026-08-01",26,1],[12,"2026-08-03",4,1],[12,"2026-08-06",12,1],[12,"2026-08-27",7,1],[12,"2026-09-03",2,1],[12,"2026-09-29",44,1],[12,"2026-10-03",8,1],[12,"2026-10-05",5,1],[12,"2026-10-08",33,1],[12,"2026-10-22",42,1],[12,"2026-10-29",9,1],[12,"2026-11-01",4,1],[12,"2026-11-05",5,1],
+      // Durazno Chico (293 registros)
+      [11,"2004-07-01",38,0],[11,"2004-08-01",131,0],[11,"2004-09-01",57,0],[11,"2004-10-01",45,0],[11,"2004-11-01",30,0],[11,"2004-12-01",69,0],[11,"2005-01-01",89,0],[11,"2005-02-01",116,0],[11,"2005-03-01",125,0],[11,"2005-04-01",8,0],[11,"2005-05-01",24,0],[11,"2005-06-01",83,0],[11,"2005-07-01",32,0],[11,"2005-08-01",0,0],[11,"2005-09-01",40,0],[11,"2005-10-01",124,0],[11,"2005-11-01",44,0],[11,"2005-12-01",166,0],[11,"2006-01-01",235,0],[11,"2006-02-01",75,0],[11,"2006-03-01",0,0],[11,"2006-04-01",7,0],[11,"2006-05-01",0,0],[11,"2006-06-01",110,0],[11,"2006-07-01",12,0],[11,"2006-08-01",26,0],[11,"2006-09-01",205,0],[11,"2006-10-01",140,0],[11,"2006-11-01",14,0],[11,"2006-12-01",29,0],[11,"2007-01-01",31,0],[11,"2007-02-01",101,0],[11,"2007-03-01",171,0],[11,"2007-04-01",38,0],[11,"2007-05-01",23,0],[11,"2007-06-01",18,0],[11,"2007-07-01",32,0],[11,"2007-08-01",78,0],[11,"2007-09-01",26,0],[11,"2007-10-01",52,0],[11,"2007-11-01",13,0],[11,"2007-12-01",18,0],[11,"2008-01-01",11,0],[11,"2008-02-01",198,0],[11,"2008-03-01",62,0],[11,"2008-04-01",5,0],[11,"2008-05-01",21,0],[11,"2008-06-01",28,0],[11,"2008-07-01",74,0],[11,"2008-08-01",13,0],[11,"2008-09-01",57,0],[11,"2008-10-01",40,0],[11,"2008-11-01",161,0],[11,"2008-12-01",175,0],[11,"2009-01-01",10,0],[11,"2009-02-01",23,0],[11,"2009-03-01",78,0],[11,"2009-04-01",0,0],[11,"2009-05-01",177,0],[11,"2009-06-01",38,0],[11,"2009-07-01",114,0],[11,"2009-08-01",19,0],[11,"2009-09-01",184,0],[11,"2009-10-01",64,0],[11,"2009-11-01",77,0],[11,"2009-12-01",37,0],[11,"2010-01-01",17,0],[11,"2010-02-01",103,0],[11,"2010-03-01",142,0],[11,"2010-04-01",35,0],[11,"2010-05-01",42,0],[11,"2010-06-01",39,0],[11,"2010-07-01",36,0],[11,"2010-08-01",0,0],[11,"2010-09-01",56,0],[11,"2010-10-01",25,0],[11,"2010-11-01",104,0],[11,"2010-12-01",18,0],[11,"2011-01-01",277,0],[11,"2011-02-01",79,0],[11,"2011-03-01",5,0],[11,"2011-04-01",49,0],[11,"2011-05-01",20,0],[11,"2011-06-01",62,0],[11,"2011-07-01",0,0],[11,"2011-08-01",237,0],[11,"2011-09-01",91,0],[11,"2011-10-01",91,0],[11,"2011-11-01",56,0],[11,"2011-12-01",189,0],[11,"2012-01-01",70,0],[11,"2012-02-01",81,0],[11,"2012-03-01",140,0],[11,"2012-04-01",65,0],[11,"2012-05-01",93,0],[11,"2012-06-01",23,0],[11,"2012-07-01",15,0],[11,"2012-08-01",0,0],[11,"2012-09-01",77,0],[11,"2012-10-01",84,0],[11,"2012-11-01",72,0],[11,"2012-12-01",53,0],[11,"2013-01-01",30,0],[11,"2013-02-01",28,0],[11,"2013-03-01",177,0],[11,"2013-04-01",118,0],[11,"2013-05-01",58,0],[11,"2013-06-01",6,0],[11,"2013-07-01",101,0],[11,"2013-08-01",152,0],[11,"2013-09-01",86,0],[11,"2013-10-01",79,0],[11,"2013-11-01",139,0],[11,"2013-12-01",41,0],[11,"2014-01-01",155,0],[11,"2014-02-01",182,0],[11,"2014-03-01",188,0],[11,"2014-04-01",148,0],[11,"2014-05-01",84,0],[11,"2014-06-01",83,0],[11,"2014-07-01",80,0],[11,"2014-08-01",238,0],[11,"2014-09-01",9,0],[11,"2014-10-01",81,0],[11,"2014-11-01",91,0],[11,"2014-12-01",28,0],[11,"2015-01-01",76,0],[11,"2015-02-01",101,0],[11,"2015-03-01",7,0],[11,"2015-04-01",111,0],[11,"2015-05-01",69,0],[11,"2015-06-01",24,0],[11,"2015-07-01",72,0],[11,"2015-08-01",2,0],[11,"2015-09-01",52,0],[11,"2015-10-01",72,0],[11,"2015-11-01",7,0],[11,"2015-12-01",58,0],[11,"2016-01-01",75,0],[11,"2016-02-01",263,0],[11,"2016-03-01",48,0],[11,"2016-04-01",80,0],[11,"2016-05-01",22,0],[11,"2016-06-01",29,0],[11,"2016-07-01",85,0],[11,"2016-08-01",97,0],[11,"2016-09-01",58,0],[11,"2016-10-01",47,0],[11,"2016-11-01",44,0],[11,"2016-12-01",19,0],[11,"2017-01-01",103,0],[11,"2017-02-01",156,0],[11,"2017-03-01",72,0],[11,"2017-04-01",305,0],[11,"2017-05-01",190,0],[11,"2017-06-01",20,0],[11,"2017-07-01",80,0],[11,"2017-08-01",36,0],[11,"2017-09-01",136,0],[11,"2017-10-01",35,0],[11,"2017-11-01",156,0],[11,"2017-12-01",128,0],[11,"2018-01-01",61,0],[11,"2018-02-01",63,0],[11,"2018-03-01",66,0],[11,"2018-04-01",145,0],[11,"2018-05-01",67,0],[11,"2018-06-01",68,0],[11,"2018-07-01",25,0],[11,"2018-08-01",0,0],[11,"2018-09-01",10,0],[11,"2018-10-01",109,0],[11,"2018-11-01",65,0],[11,"2018-12-01",87,0],[11,"2019-01-01",127,0],[11,"2019-02-01",37,0],[11,"2019-03-01",58,0],[11,"2019-04-01",79,0],[11,"2019-05-01",38,0],[11,"2019-06-01",156,0],[11,"2019-07-01",22,0],[11,"2019-08-01",9,0],[11,"2019-09-01",34,0],[11,"2019-10-01",168,0],[11,"2019-11-01",52,0],[11,"2019-12-01",0,0],[11,"2020-01-01",90,0],[11,"2020-02-01",138,0],[11,"2020-03-01",40,0],[11,"2020-04-01",228,0],[11,"2020-05-01",0,0],[11,"2020-06-01",40,0],[11,"2020-07-01",18,0],[11,"2020-08-01",22,0],[11,"2020-09-01",113,0],[11,"2020-10-01",8,0],[11,"2020-11-01",38,0],[11,"2020-12-01",8,0],[11,"2021-01-01",126,0],[11,"2021-02-01",66,0],[11,"2021-03-01",190,0],[11,"2021-04-01",47,0],[11,"2021-05-01",58,0],[11,"2021-06-01",8,0],[11,"2021-07-01",51,0],[11,"2021-08-01",24,0],[11,"2021-09-01",16,0],[11,"2021-10-01",5,0],[11,"2021-11-01",67,0],[11,"2021-12-01",38,0],[11,"2022-01-01",174,0],[11,"2022-02-01",73,0],[11,"2022-03-01",55,0],[11,"2022-04-01",108,0],[11,"2022-05-01",0,0],[11,"2022-06-01",2,0],[11,"2022-07-01",113,4],[11,"2022-08-01",64,4],[11,"2022-09-01",27,4],[11,"2022-10-01",54,4],[11,"2022-11-01",82,4],[11,"2022-12-01",227,4],[11,"2023-01-01",20,4],[11,"2023-02-01",105,4],[11,"2023-03-01",170,4],[11,"2023-04-01",101,4],[11,"2023-05-01",7,4],[11,"2023-06-01",0,4],[11,"2023-07-01",8,0],[11,"2023-08-01",82,0],[11,"2023-09-01",7,4],[11,"2023-10-01",30,4],[11,"2023-11-01",204,4],[11,"2023-12-01",65,4],[11,"2024-01-01",31,4],[11,"2024-02-01",82,4],[11,"2024-03-01",134,0],[11,"2024-04-01",88,0],[11,"2024-05-01",8,0],[11,"2024-06-01",0,0],[11,"2024-07-01",119,0],[11,"2024-08-01",71,0],[11,"2024-09-01",100,0],[11,"2024-10-01",25,0],[11,"2024-11-01",56,0],[11,"2024-12-01",77,0],[11,"2025-01-01",31,2],[11,"2025-02-01",82,2],[11,"2025-03-01",136,2],[11,"2025-04-01",26,2],[11,"2025-05-01",180,2],[11,"2025-06-01",10,2],[11,"2025-07-01",123,2],[11,"2025-08-01",79,2],[11,"2025-09-01",96,2],[11,"2025-10-01",115,2],[11,"2025-11-01",67,2],[11,"2025-12-01",117,2],[11,"2026-01-07",2,1],[11,"2026-01-15",3,1],[11,"2026-02-01",3,1],[11,"2026-02-05",5,1],[11,"2026-02-15",28,1],[11,"2026-02-23",30,1],[11,"2026-03-03",3,1],[11,"2026-03-17",10,1],[11,"2026-03-21",52,1],[11,"2026-03-29",55,1],[11,"2026-03-31",35,1],[11,"2026-04-20",10,1],[11,"2026-04-21",50,1],[11,"2026-05-06",40,1],[11,"2026-05-07",10,1],[11,"2026-06-05",33,1],[11,"2026-06-13",3,1],[11,"2026-06-19",17,1],[11,"2026-07-05",6,1],[11,"2026-07-11",15,1],[11,"2026-07-16",3,1],[11,"2026-07-19",10,1],[11,"2026-07-31",6,1],[11,"2026-08-01",39,1],[11,"2026-08-03",4,1],[11,"2026-08-06",10,1],[11,"2026-08-27",7,1],[11,"2026-09-20",15,1],[11,"2026-09-29",43,1],[11,"2026-10-03",10,1],[11,"2026-10-05",10,1],[11,"2026-10-08",22,1],[11,"2026-10-22",35,1],[11,"2026-10-29",8,1],[11,"2026-11-05",7,1],
+      // Santa María del Monte (293 registros)
+      [13,"2004-07-01",38,0],[13,"2004-08-01",131,0],[13,"2004-09-01",57,0],[13,"2004-10-01",45,0],[13,"2004-11-01",30,0],[13,"2004-12-01",69,0],[13,"2005-01-01",89,0],[13,"2005-02-01",116,0],[13,"2005-03-01",125,0],[13,"2005-04-01",8,0],[13,"2005-05-01",24,0],[13,"2005-06-01",83,0],[13,"2005-07-01",32,0],[13,"2005-08-01",0,0],[13,"2005-09-01",40,0],[13,"2005-10-01",124,0],[13,"2005-11-01",44,0],[13,"2005-12-01",166,0],[13,"2006-01-01",235,0],[13,"2006-02-01",75,0],[13,"2006-03-01",0,0],[13,"2006-04-01",7,0],[13,"2006-05-01",0,0],[13,"2006-06-01",110,0],[13,"2006-07-01",12,0],[13,"2006-08-01",26,0],[13,"2006-09-01",205,0],[13,"2006-10-01",140,0],[13,"2006-11-01",14,0],[13,"2006-12-01",29,0],[13,"2007-01-01",31,0],[13,"2007-02-01",101,0],[13,"2007-03-01",171,0],[13,"2007-04-01",38,0],[13,"2007-05-01",23,0],[13,"2007-06-01",18,0],[13,"2007-07-01",32,0],[13,"2007-08-01",78,0],[13,"2007-09-01",26,0],[13,"2007-10-01",52,0],[13,"2007-11-01",13,0],[13,"2007-12-01",18,0],[13,"2008-01-01",11,0],[13,"2008-02-01",198,0],[13,"2008-03-01",62,0],[13,"2008-04-01",5,0],[13,"2008-05-01",21,0],[13,"2008-06-01",28,0],[13,"2008-07-01",74,0],[13,"2008-08-01",13,0],[13,"2008-09-01",57,0],[13,"2008-10-01",40,0],[13,"2008-11-01",161,0],[13,"2008-12-01",175,0],[13,"2009-01-01",10,0],[13,"2009-02-01",23,0],[13,"2009-03-01",78,0],[13,"2009-04-01",0,0],[13,"2009-05-01",177,0],[13,"2009-06-01",38,0],[13,"2009-07-01",114,0],[13,"2009-08-01",19,0],[13,"2009-09-01",184,0],[13,"2009-10-01",64,0],[13,"2009-11-01",77,0],[13,"2009-12-01",37,0],[13,"2010-01-01",17,0],[13,"2010-02-01",103,0],[13,"2010-03-01",142,0],[13,"2010-04-01",35,0],[13,"2010-05-01",42,0],[13,"2010-06-01",39,0],[13,"2010-07-01",36,0],[13,"2010-08-01",0,0],[13,"2010-09-01",56,0],[13,"2010-10-01",25,0],[13,"2010-11-01",104,0],[13,"2010-12-01",18,0],[13,"2011-01-01",277,0],[13,"2011-02-01",79,0],[13,"2011-03-01",5,0],[13,"2011-04-01",49,0],[13,"2011-05-01",20,0],[13,"2011-06-01",62,0],[13,"2011-07-01",0,0],[13,"2011-08-01",237,0],[13,"2011-09-01",91,0],[13,"2011-10-01",91,0],[13,"2011-11-01",56,0],[13,"2011-12-01",189,0],[13,"2012-01-01",70,0],[13,"2012-02-01",81,0],[13,"2012-03-01",140,0],[13,"2012-04-01",65,0],[13,"2012-05-01",93,0],[13,"2012-06-01",23,0],[13,"2012-07-01",15,0],[13,"2012-08-01",0,0],[13,"2012-09-01",77,0],[13,"2012-10-01",84,0],[13,"2012-11-01",72,0],[13,"2012-12-01",53,0],[13,"2013-01-01",30,0],[13,"2013-02-01",28,0],[13,"2013-03-01",177,0],[13,"2013-04-01",118,0],[13,"2013-05-01",58,0],[13,"2013-06-01",6,0],[13,"2013-07-01",101,0],[13,"2013-08-01",152,0],[13,"2013-09-01",86,0],[13,"2013-10-01",79,0],[13,"2013-11-01",139,0],[13,"2013-12-01",41,0],[13,"2014-01-01",155,0],[13,"2014-02-01",182,0],[13,"2014-03-01",188,0],[13,"2014-04-01",148,0],[13,"2014-05-01",84,0],[13,"2014-06-01",83,0],[13,"2014-07-01",80,0],[13,"2014-08-01",238,0],[13,"2014-09-01",9,0],[13,"2014-10-01",81,0],[13,"2014-11-01",91,0],[13,"2014-12-01",28,0],[13,"2015-01-01",76,0],[13,"2015-02-01",101,0],[13,"2015-03-01",7,0],[13,"2015-04-01",111,0],[13,"2015-05-01",69,0],[13,"2015-06-01",24,0],[13,"2015-07-01",72,0],[13,"2015-08-01",2,0],[13,"2015-09-01",52,0],[13,"2015-10-01",72,0],[13,"2015-11-01",7,0],[13,"2015-12-01",58,0],[13,"2016-01-01",75,0],[13,"2016-02-01",263,0],[13,"2016-03-01",48,0],[13,"2016-04-01",80,0],[13,"2016-05-01",22,0],[13,"2016-06-01",29,0],[13,"2016-07-01",85,0],[13,"2016-08-01",97,0],[13,"2016-09-01",58,0],[13,"2016-10-01",47,0],[13,"2016-11-01",44,0],[13,"2016-12-01",19,0],[13,"2017-01-01",103,0],[13,"2017-02-01",156,0],[13,"2017-03-01",72,0],[13,"2017-04-01",305,0],[13,"2017-05-01",190,0],[13,"2017-06-01",20,0],[13,"2017-07-01",80,0],[13,"2017-08-01",36,0],[13,"2017-09-01",136,0],[13,"2017-10-01",35,0],[13,"2017-11-01",156,0],[13,"2017-12-01",128,0],[13,"2018-01-01",61,0],[13,"2018-02-01",63,0],[13,"2018-03-01",66,0],[13,"2018-04-01",145,0],[13,"2018-05-01",67,0],[13,"2018-06-01",68,0],[13,"2018-07-01",25,0],[13,"2018-08-01",0,0],[13,"2018-09-01",10,0],[13,"2018-10-01",109,0],[13,"2018-11-01",65,0],[13,"2018-12-01",87,0],[13,"2019-01-01",127,0],[13,"2019-02-01",37,0],[13,"2019-03-01",58,0],[13,"2019-04-01",79,0],[13,"2019-05-01",38,0],[13,"2019-06-01",156,0],[13,"2019-07-01",22,0],[13,"2019-08-01",9,0],[13,"2019-09-01",34,0],[13,"2019-10-01",168,0],[13,"2019-11-01",52,0],[13,"2019-12-01",0,0],[13,"2020-01-01",90,0],[13,"2020-02-01",138,0],[13,"2020-03-01",40,0],[13,"2020-04-01",228,0],[13,"2020-05-01",0,0],[13,"2020-06-01",40,0],[13,"2020-07-01",18,0],[13,"2020-08-01",22,0],[13,"2020-09-01",113,0],[13,"2020-10-01",8,0],[13,"2020-11-01",38,0],[13,"2020-12-01",8,0],[13,"2021-01-01",126,0],[13,"2021-02-01",66,0],[13,"2021-03-01",190,0],[13,"2021-04-01",47,0],[13,"2021-05-01",58,0],[13,"2021-06-01",8,0],[13,"2021-07-01",51,0],[13,"2021-08-01",24,0],[13,"2021-09-01",16,0],[13,"2021-10-01",5,0],[13,"2021-11-01",67,0],[13,"2021-12-01",38,0],[13,"2022-01-01",174,0],[13,"2022-02-01",73,0],[13,"2022-03-01",55,0],[13,"2022-04-01",108,0],[13,"2022-05-01",0,0],[13,"2022-06-01",2,0],[13,"2022-07-01",63,0],[13,"2022-08-01",36,0],[13,"2022-09-01",17,0],[13,"2022-10-01",32,0],[13,"2022-11-01",72,0],[13,"2022-12-01",228,0],[13,"2023-01-01",117,0],[13,"2023-02-01",93,0],[13,"2023-03-01",75,0],[13,"2023-04-01",7,0],[13,"2023-05-01",125,0],[13,"2023-06-01",14,0],[13,"2023-07-01",8,0],[13,"2023-08-01",82,0],[13,"2023-09-01",7,4],[13,"2023-10-01",22,4],[13,"2023-11-01",209,4],[13,"2023-12-01",65,4],[13,"2024-01-01",44,4],[13,"2024-02-01",78,4],[13,"2024-03-01",134,0],[13,"2024-04-01",88,0],[13,"2024-05-01",8,0],[13,"2024-06-01",0,0],[13,"2024-07-01",119,0],[13,"2024-08-01",71,0],[13,"2024-09-01",100,0],[13,"2024-10-01",25,0],[13,"2024-11-01",56,0],[13,"2024-12-01",77,0],[13,"2025-01-01",44,2],[13,"2025-02-01",78,2],[13,"2025-03-01",157,2],[13,"2025-04-01",32,2],[13,"2025-05-01",160,2],[13,"2025-06-01",10,2],[13,"2025-07-01",119,2],[13,"2025-08-01",71,2],[13,"2025-09-01",100,2],[13,"2025-10-01",111,2],[13,"2025-11-01",56,2],[13,"2025-12-01",77,2],[13,"2026-01-07",10,1],[13,"2026-01-13",5,1],[13,"2026-01-15",4,1],[13,"2026-02-05",3,1],[13,"2026-02-15",22,1],[13,"2026-02-23",22,1],[13,"2026-03-03",5,1],[13,"2026-03-17",20,1],[13,"2026-03-21",60,1],[13,"2026-03-29",22,1],[13,"2026-03-31",39,1],[13,"2026-04-03",10,1],[13,"2026-04-20",10,1],[13,"2026-04-21",54,1],[13,"2026-05-06",35,1],[13,"2026-05-07",12,1],[13,"2026-06-05",25,1],[13,"2026-06-19",13,1],[13,"2026-07-05",5,1],[13,"2026-07-11",18,1],[13,"2026-07-16",3,1],[13,"2026-07-19",7,1],[13,"2026-07-31",8,1],[13,"2026-08-01",28,1],[13,"2026-08-03",4,1],[13,"2026-08-06",12,1],[13,"2026-08-10",5,1],[13,"2026-08-27",7,1],[13,"2026-09-20",17,1],[13,"2026-09-29",40,1],[13,"2026-10-05",5,1],[13,"2026-10-08",30,1],[13,"2026-10-22",40,1],[13,"2026-10-29",12,1],[13,"2026-11-05",5,1],
+      // Cardive - Las Pajas (293 registros)
+      [10,"2004-07-01",38,0],[10,"2004-08-01",131,0],[10,"2004-09-01",57,0],[10,"2004-10-01",45,0],[10,"2004-11-01",30,0],[10,"2004-12-01",69,0],[10,"2005-01-01",89,0],[10,"2005-02-01",116,0],[10,"2005-03-01",125,0],[10,"2005-04-01",8,0],[10,"2005-05-01",24,0],[10,"2005-06-01",83,0],[10,"2005-07-01",32,0],[10,"2005-08-01",0,0],[10,"2005-09-01",40,0],[10,"2005-10-01",124,0],[10,"2005-11-01",44,0],[10,"2005-12-01",166,0],[10,"2006-01-01",235,0],[10,"2006-02-01",75,0],[10,"2006-03-01",0,0],[10,"2006-04-01",7,0],[10,"2006-05-01",0,0],[10,"2006-06-01",110,0],[10,"2006-07-01",12,0],[10,"2006-08-01",26,0],[10,"2006-09-01",205,0],[10,"2006-10-01",140,0],[10,"2006-11-01",14,0],[10,"2006-12-01",29,0],[10,"2007-01-01",31,0],[10,"2007-02-01",101,0],[10,"2007-03-01",171,0],[10,"2007-04-01",38,0],[10,"2007-05-01",23,0],[10,"2007-06-01",18,0],[10,"2007-07-01",32,0],[10,"2007-08-01",78,0],[10,"2007-09-01",26,0],[10,"2007-10-01",52,0],[10,"2007-11-01",13,0],[10,"2007-12-01",18,0],[10,"2008-01-01",11,0],[10,"2008-02-01",198,0],[10,"2008-03-01",62,0],[10,"2008-04-01",5,0],[10,"2008-05-01",21,0],[10,"2008-06-01",28,0],[10,"2008-07-01",74,0],[10,"2008-08-01",13,0],[10,"2008-09-01",57,0],[10,"2008-10-01",40,0],[10,"2008-11-01",161,0],[10,"2008-12-01",175,0],[10,"2009-01-01",10,0],[10,"2009-02-01",23,0],[10,"2009-03-01",78,0],[10,"2009-04-01",0,0],[10,"2009-05-01",177,0],[10,"2009-06-01",38,0],[10,"2009-07-01",114,0],[10,"2009-08-01",19,0],[10,"2009-09-01",184,0],[10,"2009-10-01",64,0],[10,"2009-11-01",77,0],[10,"2009-12-01",37,0],[10,"2010-01-01",17,0],[10,"2010-02-01",103,0],[10,"2010-03-01",142,0],[10,"2010-04-01",35,0],[10,"2010-05-01",42,0],[10,"2010-06-01",39,0],[10,"2010-07-01",36,0],[10,"2010-08-01",0,0],[10,"2010-09-01",56,0],[10,"2010-10-01",25,0],[10,"2010-11-01",104,0],[10,"2010-12-01",18,0],[10,"2011-01-01",277,0],[10,"2011-02-01",79,0],[10,"2011-03-01",5,0],[10,"2011-04-01",49,0],[10,"2011-05-01",20,0],[10,"2011-06-01",62,0],[10,"2011-07-01",0,0],[10,"2011-08-01",237,0],[10,"2011-09-01",91,0],[10,"2011-10-01",91,0],[10,"2011-11-01",56,0],[10,"2011-12-01",189,0],[10,"2012-01-01",70,0],[10,"2012-02-01",81,0],[10,"2012-03-01",140,0],[10,"2012-04-01",65,0],[10,"2012-05-01",93,0],[10,"2012-06-01",23,0],[10,"2012-07-01",15,0],[10,"2012-08-01",0,0],[10,"2012-09-01",77,0],[10,"2012-10-01",84,0],[10,"2012-11-01",72,0],[10,"2012-12-01",53,0],[10,"2013-01-01",30,0],[10,"2013-02-01",28,0],[10,"2013-03-01",177,0],[10,"2013-04-01",118,0],[10,"2013-05-01",58,0],[10,"2013-06-01",6,0],[10,"2013-07-01",101,0],[10,"2013-08-01",152,0],[10,"2013-09-01",86,0],[10,"2013-10-01",79,0],[10,"2013-11-01",139,0],[10,"2013-12-01",41,0],[10,"2014-01-01",155,0],[10,"2014-02-01",182,0],[10,"2014-03-01",188,0],[10,"2014-04-01",148,0],[10,"2014-05-01",84,0],[10,"2014-06-01",83,0],[10,"2014-07-01",80,0],[10,"2014-08-01",238,0],[10,"2014-09-01",9,0],[10,"2014-10-01",81,0],[10,"2014-11-01",91,0],[10,"2014-12-01",28,0],[10,"2015-01-01",76,0],[10,"2015-02-01",101,0],[10,"2015-03-01",7,0],[10,"2015-04-01",111,0],[10,"2015-05-01",69,0],[10,"2015-06-01",24,0],[10,"2015-07-01",72,0],[10,"2015-08-01",2,0],[10,"2015-09-01",52,0],[10,"2015-10-01",72,0],[10,"2015-11-01",7,0],[10,"2015-12-01",58,0],[10,"2016-01-01",75,0],[10,"2016-02-01",263,0],[10,"2016-03-01",48,0],[10,"2016-04-01",80,0],[10,"2016-05-01",22,0],[10,"2016-06-01",29,0],[10,"2016-07-01",85,0],[10,"2016-08-01",97,0],[10,"2016-09-01",58,0],[10,"2016-10-01",47,0],[10,"2016-11-01",44,0],[10,"2016-12-01",19,0],[10,"2017-01-01",103,0],[10,"2017-02-01",156,0],[10,"2017-03-01",72,0],[10,"2017-04-01",305,0],[10,"2017-05-01",190,0],[10,"2017-06-01",20,0],[10,"2017-07-01",80,0],[10,"2017-08-01",36,0],[10,"2017-09-01",136,0],[10,"2017-10-01",35,0],[10,"2017-11-01",156,0],[10,"2017-12-01",128,0],[10,"2018-01-01",61,0],[10,"2018-02-01",63,0],[10,"2018-03-01",66,0],[10,"2018-04-01",145,0],[10,"2018-05-01",67,0],[10,"2018-06-01",68,0],[10,"2018-07-01",25,0],[10,"2018-08-01",0,0],[10,"2018-09-01",10,0],[10,"2018-10-01",109,0],[10,"2018-11-01",65,0],[10,"2018-12-01",87,0],[10,"2019-01-01",127,0],[10,"2019-02-01",37,0],[10,"2019-03-01",58,0],[10,"2019-04-01",79,0],[10,"2019-05-01",38,0],[10,"2019-06-01",156,0],[10,"2019-07-01",22,0],[10,"2019-08-01",9,0],[10,"2019-09-01",34,0],[10,"2019-10-01",168,0],[10,"2019-11-01",52,0],[10,"2019-12-01",0,0],[10,"2020-01-01",90,0],[10,"2020-02-01",138,0],[10,"2020-03-01",40,0],[10,"2020-04-01",228,0],[10,"2020-05-01",0,0],[10,"2020-06-01",40,0],[10,"2020-07-01",18,0],[10,"2020-08-01",22,0],[10,"2020-09-01",113,0],[10,"2020-10-01",8,0],[10,"2020-11-01",38,0],[10,"2020-12-01",8,0],[10,"2021-01-01",126,0],[10,"2021-02-01",66,0],[10,"2021-03-01",190,0],[10,"2021-04-01",47,0],[10,"2021-05-01",58,0],[10,"2021-06-01",8,0],[10,"2021-07-01",51,0],[10,"2021-08-01",24,0],[10,"2021-09-01",16,0],[10,"2021-10-01",5,0],[10,"2021-11-01",67,0],[10,"2021-12-01",38,0],[10,"2022-01-01",174,0],[10,"2022-02-01",73,0],[10,"2022-03-01",55,0],[10,"2022-04-01",108,0],[10,"2022-05-01",0,0],[10,"2022-06-01",2,0],[10,"2022-07-01",63,0],[10,"2022-08-01",36,0],[10,"2022-09-01",17,0],[10,"2022-10-01",32,0],[10,"2022-11-01",72,0],[10,"2022-12-01",228,0],[10,"2023-01-01",117,0],[10,"2023-02-01",93,0],[10,"2023-03-01",75,0],[10,"2023-04-01",7,0],[10,"2023-05-01",125,0],[10,"2023-06-01",14,0],[10,"2023-07-01",8,0],[10,"2023-08-01",82,0],[10,"2023-09-01",7,0],[10,"2023-10-01",43,0],[10,"2023-11-01",197,0],[10,"2023-12-01",65,0],[10,"2024-01-01",17,0],[10,"2024-02-01",178,0],[10,"2024-03-01",134,0],[10,"2024-04-01",88,0],[10,"2024-05-01",8,0],[10,"2024-06-01",0,0],[10,"2024-07-01",119,0],[10,"2024-08-01",71,0],[10,"2024-09-01",100,0],[10,"2024-10-01",25,0],[10,"2024-11-01",56,0],[10,"2024-12-01",77,0],[10,"2025-01-01",43,0],[10,"2025-02-01",79,0],[10,"2025-03-01",142,0],[10,"2025-04-01",29,0],[10,"2025-05-01",168,0],[10,"2025-06-01",9,0],[10,"2025-07-01",51,0],[10,"2025-08-01",61,0],[10,"2025-09-01",68,0],[10,"2025-10-01",111,0],[10,"2025-11-01",74,0],[10,"2025-12-01",73,0],[10,"2026-01-07",10,3],[10,"2026-01-13",5,3],[10,"2026-01-15",4,3],[10,"2026-02-05",3,3],[10,"2026-02-15",22,3],[10,"2026-02-23",22,3],[10,"2026-03-03",5,3],[10,"2026-03-17",20,3],[10,"2026-03-21",60,3],[10,"2026-03-29",22,3],[10,"2026-03-31",39,3],[10,"2026-04-03",10,3],[10,"2026-04-20",10,3],[10,"2026-04-21",54,3],[10,"2026-05-06",35,3],[10,"2026-05-07",12,3],[10,"2026-06-05",25,3],[10,"2026-06-19",13,3],[10,"2026-07-05",5,3],[10,"2026-07-11",18,3],[10,"2026-07-16",3,3],[10,"2026-07-19",7,3],[10,"2026-07-31",8,3],[10,"2026-08-01",28,3],[10,"2026-08-03",4,3],[10,"2026-08-06",12,3],[10,"2026-08-10",5,3],[10,"2026-08-27",7,3],[10,"2026-09-20",17,3],[10,"2026-09-29",40,3],[10,"2026-10-05",5,3],[10,"2026-10-08",30,3],[10,"2026-10-22",40,3],[10,"2026-10-29",12,3],[10,"2026-11-05",5,3],
+      // La Marielena (159 registros)
+      [9,"2026-01-01",11,1],[9,"2026-01-07",5,1],[9,"2026-01-15",20,1],[9,"2026-02-05",6,1],[9,"2026-03-18",28,1],[9,"2026-03-29",88,1],[9,"2026-04-01",20,1],[9,"2026-04-04",10,1],[9,"2026-04-06",5,1],[9,"2026-04-07",10,1],[9,"2026-04-08",5,1],[9,"2026-04-15",5,1],[9,"2026-04-20",10,1],[9,"2026-04-21",55,1],[9,"2026-05-07",90,1],[9,"2026-06-08",18,1],[9,"2026-06-14",5,1],[9,"2026-06-19",15,1],[9,"2026-07-17",20,1],[9,"2026-07-19",12,1],[9,"2026-07-21",5,1],[9,"2026-07-31",10,1],[9,"2026-08-01",42,1],[9,"2026-08-03",8,1],[9,"2026-08-06",30,1],[9,"2026-08-27",5,1],[9,"2026-09-03",5,1],[9,"2026-09-20",12,1],[9,"2026-09-29",35,1],[9,"2026-10-01",7,1],[9,"2026-10-02",10,1],[9,"2026-10-07",12,1],[9,"2026-10-08",5,1],[9,"2026-10-10",7,1],[9,"2026-10-15",5,1],[9,"2026-10-23",10,1],[9,"2026-10-29",6,1],[9,"2026-10-30",35,1],[9,"2026-11-01",10,1],[9,"2016-01-01",107,0],[9,"2016-02-01",36,0],[9,"2016-03-01",60,0],[9,"2016-04-01",276,0],[9,"2016-05-01",0,0],[9,"2016-06-01",52,0],[9,"2016-07-01",220,0],[9,"2016-08-01",25,0],[9,"2016-09-01",85,0],[9,"2016-10-01",145,0],[9,"2016-11-01",20,0],[9,"2016-12-01",132,0],[9,"2017-01-01",130,0],[9,"2017-02-01",119,0],[9,"2017-03-01",70,0],[9,"2017-04-01",137,0],[9,"2017-05-01",125,0],[9,"2017-06-01",0,0],[9,"2017-07-01",142,0],[9,"2017-08-01",174,0],[9,"2017-09-01",171,0],[9,"2017-10-01",47,0],[9,"2017-11-01",0,0],[9,"2017-12-01",33,0],[9,"2018-01-01",20,0],[9,"2018-02-01",50,0],[9,"2018-03-01",70,0],[9,"2018-04-01",210,0],[9,"2018-05-01",247,0],[9,"2018-06-01",25,0],[9,"2018-07-01",56,0],[9,"2018-08-01",86,0],[9,"2018-09-01",292,0],[9,"2018-10-01",0,0],[9,"2018-11-01",180,0],[9,"2018-12-01",0,0],[9,"2019-01-01",10,0],[9,"2019-02-01",18,0],[9,"2019-03-01",65,0],[9,"2019-04-01",91,0],[9,"2019-05-01",61,0],[9,"2019-06-01",199,0],[9,"2019-07-01",48,0],[9,"2019-08-01",0,0],[9,"2019-09-01",15,0],[9,"2019-10-01",226,0],[9,"2019-11-01",52,0],[9,"2019-12-01",79,0],[9,"2020-01-01",74,0],[9,"2020-02-01",28,0],[9,"2020-03-01",230,0],[9,"2020-04-01",218,0],[9,"2020-05-01",15,0],[9,"2020-06-01",84,0],[9,"2020-07-01",25,0],[9,"2020-08-01",55,0],[9,"2020-09-01",121,0],[9,"2020-10-01",183,0],[9,"2020-11-01",10,0],[9,"2020-12-01",5,0],[9,"2021-01-01",109,0],[9,"2021-02-01",87,0],[9,"2021-03-01",166,0],[9,"2021-04-01",0,0],[9,"2021-05-01",72,0],[9,"2021-06-01",0,0],[9,"2021-07-01",0,0],[9,"2021-08-01",50,0],[9,"2021-09-01",92,0],[9,"2021-10-01",135,0],[9,"2021-11-01",36,0],[9,"2021-12-01",0,0],[9,"2022-01-01",71,0],[9,"2022-02-01",104,0],[9,"2022-03-01",107,0],[9,"2022-04-01",0,0],[9,"2022-05-01",23,0],[9,"2022-06-01",0,0],[9,"2022-07-01",10,0],[9,"2022-08-01",0,0],[9,"2022-09-01",15,0],[9,"2022-10-01",0,0],[9,"2022-11-01",15,0],[9,"2022-12-01",53,0],[9,"2023-01-01",60,0],[9,"2023-02-01",0,0],[9,"2023-03-01",0,0],[9,"2023-04-01",0,0],[9,"2023-05-01",0,0],[9,"2023-06-01",0,0],[9,"2023-07-01",0,0],[9,"2023-08-01",25,0],[9,"2023-09-01",57,0],[9,"2023-10-01",46,0],[9,"2023-11-01",208,0],[9,"2023-12-01",168,0],[9,"2024-01-01",21,0],[9,"2024-02-01",76,0],[9,"2024-03-01",309,0],[9,"2024-04-01",212,0],[9,"2024-05-01",0,0],[9,"2024-06-01",32,0],[9,"2024-07-01",13,0],[9,"2024-08-01",107,0],[9,"2024-09-01",35,0],[9,"2024-10-01",31,0],[9,"2024-11-01",129,0],[9,"2024-12-01",57,0],[9,"2025-01-01",58,0],[9,"2025-02-01",136,0],[9,"2025-03-01",231,0],[9,"2025-04-01",72,0],[9,"2025-05-01",263,0],[9,"2025-06-01",25,0],[9,"2025-07-01",30,0],[9,"2025-08-01",105,0],[9,"2025-09-01",117,0],[9,"2025-10-01",275,0],[9,"2025-11-01",87,0],[9,"2025-12-01",61,0],
+      // San José (54 registros)
+      [1,"2023-01-01",12,0],[1,"2023-02-01",22,0],[1,"2023-03-01",42,0],[1,"2023-04-01",39,0],[1,"2023-05-01",190,0],[1,"2023-06-01",8,0],[1,"2023-07-01",67,0],[1,"2023-08-01",0,0],[1,"2023-09-01",68,0],[1,"2023-10-01",18,0],[1,"2023-11-01",140,0],[1,"2023-12-01",146,0],[1,"2024-01-01",195,0],[1,"2024-02-01",80,0],[1,"2024-03-01",0,0],[1,"2024-04-01",113,0],[1,"2024-05-01",8,0],[1,"2024-06-01",0,0],[1,"2024-07-01",162,0],[1,"2024-08-01",40,0],[1,"2024-09-01",0,0],[1,"2024-10-01",19,0],[1,"2024-11-01",12,0],[1,"2024-12-01",148,0],[1,"2025-01-01",0,0],[1,"2025-02-01",116,0],[1,"2025-03-01",195,0],[1,"2025-04-01",54,0],[1,"2025-05-01",245,0],[1,"2025-06-01",24,0],[1,"2025-07-01",59,0],[1,"2025-08-01",100,0],[1,"2025-09-01",123,0],[1,"2025-10-01",180,0],[1,"2025-11-01",20,0],[1,"2025-12-01",7,0],[1,"2026-01-27",4,1],[1,"2026-02-05",10,1],[1,"2026-02-24",18,1],[1,"2026-03-14",20,1],[1,"2026-03-21",25,1],[1,"2026-03-29",65,1],[1,"2026-04-01",18,1],[1,"2026-05-07",18,1],[1,"2026-05-08",7,1],[1,"2026-05-09",9,1],[1,"2026-07-31",30,1],[1,"2026-08-07",30,1],[1,"2026-09-28",15,1],[1,"2026-09-30",40,1],[1,"2026-10-25",25,1],[1,"2026-10-27",15,1],[1,"2026-10-29",22,1],[1,"2026-11-01",7,1],
+      // San Miguel del Monte - La Florencia 2026 (29 registros diarios exactos = 603 mm)
+      [6,"2026-01-26",4,1],
+      [6,"2026-02-13",19,1],[6,"2026-02-23",7,1],
+      [6,"2026-03-16",14,1],[6,"2026-03-20",34,1],[6,"2026-03-27",5,1],[6,"2026-03-29",78,1],
+      [6,"2026-04-01",28,1],[6,"2026-04-03",16,1],[6,"2026-04-06",12,1],[6,"2026-04-19",36,1],[6,"2026-04-20",9,1],
+      [6,"2026-05-04",35,1],[6,"2026-05-06",5,1],[6,"2026-05-08",2,1],
+      [6,"2026-06-17",23,1],
+      [6,"2026-07-04",5,1],[6,"2026-07-10",15,1],[6,"2026-07-20",14,1],[6,"2026-07-30",44,1],
+      [6,"2026-08-05",31,1],[6,"2026-08-26",9,1],
+      [6,"2026-09-02",2,1],[6,"2026-09-19",18,1],[6,"2026-09-26",24,1],[6,"2026-09-28",39,1],
+      [6,"2026-10-06",17,1],[6,"2026-10-13",3,1],[6,"2026-10-22",9,1],[6,"2026-10-26",16,1],[6,"2026-10-28",7,1],
+      [6,"2026-11-01",10,1],[6,"2026-11-03",13,1],
+      // El Vaivén SA - El Vaivén (Campañas Mayo-Abril 2007/2008 a 2025/2026 + Diario 2026)
+      [16,"2007-05-01",26,0],[16,"2007-06-01",15,0],[16,"2007-07-01",72,0],[16,"2007-08-01",0,0],[16,"2007-09-01",30,0],[16,"2007-10-01",92,0],[16,"2007-11-01",67,0],[16,"2007-12-01",14,0],[16,"2008-01-01",13,0],[16,"2008-02-01",91,0],[16,"2008-03-01",34.5,0],[16,"2008-04-01",98,0],
+      [16,"2009-05-01",144,0],[16,"2009-06-01",98,0],[16,"2009-07-01",26,0],[16,"2009-08-01",0,0],[16,"2009-09-01",65,0],[16,"2009-10-01",19,0],[16,"2009-11-01",131,0],[16,"2009-12-01",122,0],[16,"2010-01-01",118,0],[16,"2010-02-01",234,0],[16,"2010-03-01",147,0],[16,"2010-04-01",262,0],
+      [16,"2010-05-01",40,0],[16,"2010-06-01",24,0],[16,"2010-07-01",53,0],[16,"2010-08-01",0,0],[16,"2010-09-01",109,0],[16,"2010-10-01",56,0],[16,"2010-11-01",8,0],[16,"2010-12-01",44,0],[16,"2011-01-01",162,0],[16,"2011-02-01",52,0],[16,"2011-03-01",77,0],[16,"2011-04-01",25,0],
+      [16,"2011-05-01",38,0],[16,"2011-06-01",40,0],[16,"2011-07-01",28,0],[16,"2011-08-01",32,0],[16,"2011-09-01",35,0],[16,"2011-10-01",10,0],[16,"2011-11-01",67,0],[16,"2011-12-01",54,0],[16,"2012-01-01",30,0],[16,"2012-02-01",120,0],[16,"2012-03-01",235,0],[16,"2012-04-01",182,0],
+      [16,"2012-05-01",175,0],[16,"2012-06-01",95,0],[16,"2012-07-01",0,0],[16,"2012-08-01",0,0],[16,"2012-09-01",147,0],[16,"2012-10-01",107,0],[16,"2012-11-01",262,0],[16,"2012-12-01",92,0],[16,"2013-01-01",100,0],[16,"2013-02-01",15,0],[16,"2013-03-01",81,0],[16,"2013-04-01",218,0],
+      [16,"2013-05-01",203,0],[16,"2013-06-01",80,0],[16,"2013-07-01",15,0],[16,"2013-08-01",35,0],[16,"2013-09-01",0,0],[16,"2013-10-01",45,0],[16,"2013-11-01",70,0],[16,"2013-12-01",238,0],[16,"2014-01-01",20,0],[16,"2014-02-01",132,0],[16,"2014-03-01",128,0],[16,"2014-04-01",107,0],
+      [16,"2014-05-01",150,0],[16,"2014-06-01",95,0],[16,"2014-07-01",50,0],[16,"2014-08-01",28,0],[16,"2014-09-01",0,0],[16,"2014-10-01",63,0],[16,"2014-11-01",104,0],[16,"2014-12-01",175,0],[16,"2015-01-01",67,0],[16,"2015-02-01",155,0],[16,"2015-03-01",44,0],[16,"2015-04-01",91,0],
+      [16,"2015-05-01",174,0],[16,"2015-06-01",230,0],[16,"2015-07-01",200,0],[16,"2015-08-01",95,0],[16,"2015-09-01",227,0],[16,"2015-10-01",44,0],[16,"2015-11-01",107,0],[16,"2015-12-01",90,0],[16,"2016-01-01",23,0],[16,"2016-02-01",21,0],[16,"2016-03-01",132,0],[16,"2016-04-01",0,0],
+      [16,"2016-05-01",53,0],[16,"2016-06-01",32,0],[16,"2016-07-01",12,0],[16,"2016-08-01",0,0],[16,"2016-09-01",32,0],[16,"2016-10-01",90,0],[16,"2016-11-01",46,0],[16,"2016-12-01",188,0],[16,"2017-01-01",29,0],[16,"2017-02-01",47,0],[16,"2017-03-01",75,0],[16,"2017-04-01",230,0],
+      [16,"2017-05-01",164,0],[16,"2017-06-01",10,0],[16,"2017-07-01",2,0],[16,"2017-08-01",20,0],[16,"2017-09-01",74,0],[16,"2017-10-01",57,0],[16,"2017-11-01",5,0],[16,"2017-12-01",38,0],[16,"2018-01-01",35,0],[16,"2018-02-01",40,0],[16,"2018-03-01",43,0],[16,"2018-04-01",245,0],
+      [16,"2018-05-01",10,0],[16,"2018-06-01",25,0],[16,"2018-07-01",35,0],[16,"2018-08-01",25,0],[16,"2018-09-01",95,0],[16,"2018-10-01",20,0],[16,"2018-11-01",58,0],[16,"2018-12-01",182,0],[16,"2019-01-01",209,0],[16,"2019-02-01",65,0],[16,"2019-03-01",10,0],[16,"2019-04-01",36,0],
+      [16,"2019-05-01",0,0],[16,"2019-06-01",65,0],[16,"2019-07-01",4,0],[16,"2019-08-01",12,0],[16,"2019-09-01",4,0],[16,"2019-10-01",153,0],[16,"2019-11-01",53,0],[16,"2019-12-01",55,0],[16,"2020-01-01",128,0],[16,"2020-02-01",120,0],[16,"2020-03-01",274,0],[16,"2020-04-01",90,0],
+      [16,"2020-05-01",84,0],[16,"2020-06-01",30,0],[16,"2020-07-01",20,0],[16,"2020-08-01",15,0],[16,"2020-09-01",108,0],[16,"2020-10-01",100,0],[16,"2020-11-01",25,0],[16,"2020-12-01",54,0],[16,"2021-01-01",49,0],[16,"2021-02-01",22,0],[16,"2021-03-01",47,0],[16,"2021-04-01",80,0],
+      [16,"2021-05-01",0,0],[16,"2021-06-01",0,0],[16,"2021-07-01",20,0],[16,"2021-08-01",40,0],[16,"2021-09-01",49,0],[16,"2021-10-01",20,0],[16,"2021-11-01",80,0],[16,"2021-12-01",36,0],[16,"2022-01-01",137,0],[16,"2022-02-01",80,0],[16,"2022-03-01",85,0],[16,"2022-04-01",17,0],
+      [16,"2022-05-01",137,0],[16,"2022-06-01",0,0],[16,"2022-07-01",26,0],[16,"2022-08-01",0,0],[16,"2022-09-01",0,0],[16,"2022-10-01",42,0],[16,"2022-11-01",59,0],[16,"2022-12-01",88,0],[16,"2023-01-01",64,0],[16,"2023-02-01",9,0],[16,"2023-03-01",40,0],[16,"2023-04-01",12,0],
+      [16,"2023-05-01",0,0],[16,"2023-06-01",0,0],[16,"2023-07-01",54,0],[16,"2023-08-01",27,0],[16,"2023-09-01",55,0],[16,"2023-10-01",65,0],[16,"2023-11-01",64,0],[16,"2023-12-01",155,0],[16,"2024-01-01",49,0],[16,"2024-02-01",77,0],[16,"2024-03-01",107,0],[16,"2024-04-01",207,0],
+      [16,"2024-05-01",0,0],[16,"2024-06-01",20,0],[16,"2024-07-01",0,0],[16,"2024-08-01",80,0],[16,"2024-09-01",6,0],[16,"2024-10-01",61,0],[16,"2024-11-01",81,0],[16,"2024-12-01",81,0],[16,"2025-01-01",12,0],[16,"2025-02-01",302,0],[16,"2025-03-01",128,0],[16,"2025-04-01",61,0],
+      [16,"2025-05-01",325,0],[16,"2025-06-01",0,0],[16,"2025-07-01",45,0],[16,"2025-08-01",163,0],[16,"2025-09-01",24,0],[16,"2025-10-01",148,0],[16,"2025-11-01",75,0],[16,"2025-12-01",59,0],
+      // Hoja 2026 real de El Vaivén (15 eventos diarios exactos = 315 mm)
+      [16,"2026-01-15",10,1],
+      [16,"2026-02-05",36,1],[16,"2026-02-09",2,1],[16,"2026-02-18",10,1],
+      [16,"2026-03-03",24,1],[16,"2026-03-29",12,1],
+      [16,"2026-04-01",63,1],[16,"2026-04-04",20,1],[16,"2026-04-10",26,1],[16,"2026-04-22",60,1],
+      [16,"2026-05-07",16,1],[16,"2026-05-25",10,1],
+      [16,"2026-06-08",12,1],[16,"2026-06-19",8,1],
+      [16,"2026-07-06",6,1],
+      // Tala - Santa Cecilia 2026 (39 eventos diarios exactos = 751.5 mm)
+      [4,"2026-01-14",0.5,1],
+      [4,"2026-02-07",13,1],[4,"2026-02-15",24,1],
+      [4,"2026-03-03",18,1],[4,"2026-03-06",24,1],[4,"2026-03-17",24,1],[4,"2026-03-21",49,1],[4,"2026-03-29",15,1],
+      [4,"2026-04-01",15,1],[4,"2026-04-03",60,1],[4,"2026-04-06",18,1],[4,"2026-04-07",4,1],[4,"2026-04-20",21,1],[4,"2026-04-21",35,1],
+      [4,"2026-05-06",12,1],[4,"2026-05-07",18,1],
+      [4,"2026-06-08",60,1],[4,"2026-06-18",32,1],
+      [4,"2026-07-05",9,1],[4,"2026-07-17",27,1],[4,"2026-07-31",28,1],
+      [4,"2026-08-01",28,1],[4,"2026-08-03",3,1],[4,"2026-08-07",39,1],[4,"2026-08-27",5,1],
+      [4,"2026-09-27",16,1],[4,"2026-09-29",17,1],[4,"2026-09-30",2,1],
+      [4,"2026-10-03",10,1],[4,"2026-10-07",20,1],[4,"2026-10-10",4,1],[4,"2026-10-23",24,1],[4,"2026-10-25",3,1],[4,"2026-10-29",1,1],[4,"2026-10-30",9,1],
+      [4,"2026-11-01",8,1],[4,"2026-11-02",19,1],[4,"2026-11-03",10,1],[4,"2026-11-17",27,1]
+    ];
 
-    document.getElementById('r_fecha').value = new Date().toISOString().split('T')[0];
+    // Serie histórica compartida de San Miguel del Monte (1985-01 a 2023-02 = 458 meses x 3 campos = 1.374 registros)
+    const MONTE_SERIE = [
+      ["1985-01-01",112],["1985-02-01",40],["1985-03-01",42],["1985-04-01",146],["1985-05-01",124],["1985-06-01",38],["1985-07-01",98],["1985-08-01",36],["1985-09-01",98],["1985-10-01",175],["1985-11-01",306],["1985-12-01",60],
+      ["1986-01-01",249],["1986-02-01",23],["1986-03-01",70],["1986-04-01",271],["1986-05-01",36],["1986-06-01",42],["1986-07-01",30],["1986-08-01",69],["1986-09-01",161],["1986-10-01",129],["1986-11-01",201],["1986-12-01",91],
+      ["1987-01-01",109],["1987-02-01",190],["1987-03-01",179],["1987-04-01",194],["1987-05-01",26],["1987-06-01",4],["1987-07-01",116],["1987-08-01",62],["1987-09-01",6],["1987-10-01",124],["1987-11-01",181],["1987-12-01",104],
+      ["1988-01-01",177],["1988-02-01",86],["1988-03-01",520],["1988-04-01",22],["1988-05-01",9],["1988-06-01",6],["1988-07-01",64],["1988-08-01",37],["1988-09-01",60],["1988-10-01",60],["1988-11-01",100],["1988-12-01",112],
+      ["1989-01-01",20],["1989-02-01",40],["1989-03-01",121],["1989-04-01",57],["1989-05-01",9],["1989-06-01",61],["1989-07-01",55],["1989-08-01",95],["1989-09-01",20],["1989-10-01",63],["1989-11-01",105],["1989-12-01",211],
+      ["1990-01-01",149],["1990-02-01",196],["1990-03-01",93],["1990-04-01",144],["1990-05-01",126],["1990-06-01",1],["1990-07-01",36],["1990-08-01",43],["1990-09-01",47],["1990-10-01",218],["1990-11-01",263],["1990-12-01",126],
+      ["1991-01-01",202],["1991-02-01",66],["1991-03-01",39],["1991-04-01",71],["1991-05-01",60],["1991-06-01",97],["1991-07-01",67],["1991-08-01",47],["1991-09-01",109],["1991-10-01",116],["1991-11-01",64],["1991-12-01",100],
+      ["1992-01-01",131],["1992-02-01",75],["1992-03-01",105],["1992-04-01",93],["1992-05-01",50],["1992-06-01",230],["1992-07-01",78],["1992-08-01",68],["1992-09-01",74],["1992-10-01",103],["1992-11-01",86],["1992-12-01",148],
+      ["1993-01-01",178],["1993-02-01",188],["1993-03-01",45],["1993-04-01",387],["1993-05-01",116],["1993-06-01",160],["1993-07-01",15],["1993-08-01",43],["1993-09-01",97],["1993-10-01",193],["1993-11-01",288],["1993-12-01",126],
+      ["1994-01-01",129],["1994-02-01",71],["1994-03-01",61],["1994-04-01",148],["1994-05-01",203],["1994-06-01",177],["1994-07-01",43],["1994-08-01",7],["1994-09-01",89],["1994-10-01",115],["1994-11-01",23],["1994-12-01",144],
+      ["1995-01-01",44],["1995-02-01",73],["1995-03-01",124],["1995-04-01",342],["1995-05-01",7],["1995-06-01",29],["1995-07-01",43],["1995-08-01",3],["1995-09-01",9],["1995-10-01",75],["1995-11-01",79],["1995-12-01",12],
+      ["1996-01-01",73],["1996-02-01",141],["1996-03-01",66],["1996-04-01",208],["1996-05-01",38],["1996-06-01",8],["1996-07-01",61],["1996-08-01",111],["1996-09-01",88],["1996-10-01",100],["1996-11-01",74],["1996-12-01",193],
+      ["1997-01-01",137],["1997-02-01",189],["1997-03-01",77],["1997-04-01",64],["1997-05-01",84],["1997-06-01",63],["1997-07-01",32],["1997-08-01",73],["1997-09-01",10],["1997-10-01",100],["1997-11-01",91],["1997-12-01",330],
+      ["1998-01-01",120],["1998-02-01",47],["1998-03-01",83],["1998-04-01",203],["1998-05-01",80],["1998-06-01",7],["1998-07-01",56],["1998-08-01",4],["1998-09-01",69],["1998-10-01",119],["1998-11-01",64],["1998-12-01",125],
+      ["1999-01-01",83],["1999-02-01",121],["1999-03-01",196],["1999-04-01",41],["1999-05-01",93],["1999-06-01",15],["1999-07-01",103],["1999-08-01",90],["1999-09-01",87],["1999-10-01",33],["1999-11-01",49],["1999-12-01",24],
+      ["2000-01-01",31],["2000-02-01",134],["2000-03-01",65],["2000-04-01",287],["2000-05-01",262],["2000-06-01",85],["2000-07-01",34],["2000-08-01",73],["2000-09-01",51],["2000-10-01",180],["2000-11-01",139],["2000-12-01",114],
+      ["2001-01-01",184],["2001-02-01",200],["2001-03-01",160],["2001-04-01",29],["2001-05-01",91],["2001-06-01",26],["2001-07-01",57],["2001-08-01",157],["2001-09-01",58],["2001-10-01",181],["2001-11-01",150],["2001-12-01",76],
+      ["2002-01-01",44],["2002-02-01",93],["2002-03-01",401],["2002-04-01",79],["2002-05-01",85],["2002-06-01",13],["2002-07-01",55],["2002-08-01",77],["2002-09-01",83],["2002-10-01",176],["2002-11-01",158],["2002-12-01",79],
+      ["2003-01-01",93],["2003-02-01",239],["2003-03-01",73],["2003-04-01",64],["2003-05-01",67],["2003-06-01",67],["2003-07-01",49],["2003-08-01",41],["2003-09-01",15],["2003-10-01",68],["2003-11-01",163],["2003-12-01",29],
+      ["2004-01-01",48],["2004-02-01",10],["2004-03-01",33],["2004-04-01",154],["2004-05-01",16],["2004-06-01",27],["2004-07-01",35],["2004-08-01",110],["2004-09-01",40],["2004-10-01",44],["2004-11-01",87],["2004-12-01",51],
+      ["2005-01-01",85],["2005-02-01",134],["2005-03-01",120],["2005-04-01",43],["2005-05-01",8],["2005-06-01",53],["2005-07-01",113],["2005-08-01",114],["2005-09-01",33],["2005-10-01",32],["2005-11-01",55],["2005-12-01",48],
+      ["2006-01-01",164],["2006-02-01",102],["2006-03-01",91],["2006-04-01",50],["2006-05-01",13],["2006-06-01",70],["2006-07-01",67],["2006-08-01",0],["2006-09-01",26],["2006-10-01",186],["2006-11-01",12],["2006-12-01",147],
+      ["2007-01-01",81],["2007-02-01",115],["2007-03-01",248],["2007-04-01",118],["2007-05-01",41],["2007-06-01",13],["2007-07-01",10],["2007-08-01",31],["2007-09-01",86],["2007-10-01",157],["2007-11-01",63],["2007-12-01",0],
+      ["2008-01-01",76],["2008-02-01",116],["2008-03-01",206],["2008-04-01",32],["2008-05-01",8],["2008-06-01",94],["2008-07-01",22],["2008-08-01",22],["2008-09-01",5],["2008-10-01",58],["2008-11-01",6],["2008-12-01",0],
+      ["2009-01-01",18],["2009-02-01",70],["2009-03-01",207],["2009-04-01",47],["2009-05-01",47],["2009-06-01",25],["2009-07-01",87],["2009-08-01",16],["2009-09-01",212],["2009-10-01",77],["2009-11-01",217],["2009-12-01",184],
+      ["2010-01-01",42],["2010-02-01",285],["2010-03-01",96],["2010-04-01",73],["2010-05-01",86],["2010-06-01",54],["2010-07-01",108],["2010-08-01",17],["2010-09-01",122],["2010-10-01",59],["2010-11-01",40],["2010-12-01",13],
+      ["2011-01-01",128],["2011-02-01",60],["2011-03-01",38],["2011-04-01",68],["2011-05-01",30],["2011-06-01",42],["2011-07-01",50],["2011-08-01",15],["2011-09-01",47],["2011-10-01",49],["2011-11-01",65],["2011-12-01",42],
+      ["2012-01-01",71],["2012-02-01",211],["2012-03-01",180],["2012-04-01",58],["2012-05-01",129],["2012-06-01",21],["2012-07-01",0],["2012-08-01",203],["2012-09-01",61],["2012-10-01",269],["2012-11-01",82],["2012-12-01",170],
+      ["2013-01-01",9],["2013-02-01",18],["2013-03-01",85],["2013-04-01",274],["2013-05-01",84],["2013-06-01",29],["2013-07-01",76],["2013-08-01",0],["2013-09-01",106],["2013-10-01",35],["2013-11-01",175],["2013-12-01",24],
+      ["2014-01-01",259],["2014-02-01",140],["2014-03-01",110],["2014-04-01",143],["2014-05-01",83],["2014-06-01",72],["2014-07-01",101],["2014-08-01",11],["2014-09-01",167],["2014-10-01",163],["2014-11-01",150],["2014-12-01",80],
+      ["2015-01-01",142],["2015-02-01",0],["2015-03-01",0],["2015-04-01",0],["2015-05-01",145],["2015-06-01",0],["2015-07-01",105],["2015-08-01",198],["2015-09-01",5],["2015-10-01",63],["2015-11-01",100],["2015-12-01",0],
+      ["2016-01-01",64],["2016-02-01",102],["2016-03-01",48],["2016-04-01",195],["2016-05-01",42],["2016-06-01",26],["2016-07-01",95],["2016-08-01",12],["2016-09-01",85],["2016-10-01",110],["2016-11-01",45],["2016-12-01",156],
+      [ "2017-01-01",54],["2017-02-01",132],["2017-03-01",82],["2017-04-01",138],["2017-05-01",118],["2017-06-01",14],["2017-07-01",105],["2017-08-01",75],["2017-09-01",50],["2017-10-01",107],["2017-11-01",19],["2017-12-01",70],
+      ["2018-01-01",53],["2018-02-01",68],["2018-03-01",40],["2018-04-01",290],["2018-05-01",201],["2018-06-01",16],["2018-07-01",67],["2018-08-01",77],["2018-09-01",153],["2018-10-01",5],["2018-11-01",147],["2018-12-01",221],
+      ["2019-01-01",135],["2019-02-01",60],["2019-03-01",67],["2019-04-01",50],["2019-05-01",27],["2019-06-01",117],["2019-07-01",15],["2019-08-01",33],["2019-09-01",6],["2019-10-01",156],["2019-11-01",7],["2019-12-01",78],
+      ["2020-01-01",37],["2020-02-01",143],["2020-03-01",174],["2020-04-01",98],["2020-05-01",10],["2020-06-01",9],["2020-07-01",90],["2020-08-01",8],["2020-09-01",102],["2020-10-01",130],["2020-11-01",99],["2020-12-01",60],
+      ["2021-01-01",114],["2021-02-01",117],["2021-03-01",110],["2021-04-01",90],["2021-05-01",103],["2021-06-01",10],["2021-07-01",8],["2021-08-01",58],["2021-09-01",142],["2021-10-01",17],["2021-11-01",60],["2021-12-01",25],
+      ["2022-01-01",169],["2022-02-01",15],["2022-03-01",53],["2022-04-01",80],["2022-05-01",0],["2022-06-01",0],["2022-07-01",104],["2022-08-01",17],["2022-09-01",30],["2022-10-01",10],["2022-11-01",85],["2022-12-01",20],
+      ["2023-01-01",90],["2023-02-01",15]
+    ];
 
-    // ==========================================
-    // 🔄 NAVEGACIÓN
-    // ==========================================
-    function volverAlMenu() {
-      document.getElementById('secRegistro').classList.add('hidden');
-      document.getElementById('secReportes').classList.add('hidden');
-      document.getElementById('secMenuPrincipal').classList.remove('hidden');
-    }
-
-    // ==========================================
-    // 💧 REGISTRO
-    // ==========================================
-    function abrirSeccionRegistro() {
-      document.getElementById('secMenuPrincipal').classList.add('hidden');
-      document.getElementById('secRegistro').classList.remove('hidden');
-      
-      const select = document.getElementById('r_campo');
-      select.innerHTML = '<option value="">Seleccione un campo...</option>';
-      CAMPOS.forEach(c => {
-        select.innerHTML += `<option value="${c.id}">${c.nombre}</option>`;
+    function buildFullInitialDataset() {
+      const combined = [...RAW_INITIAL];
+      [6, 7, 8].forEach(campoId => {
+        MONTE_SERIE.forEach(([fecha, mm]) => {
+          combined.push([campoId, fecha, mm, 0]);
+        });
       });
-
-      renderTablaRegistros();
+      return combined.map((r, i) => ({
+        id: i + 1,
+        campoId: r[0],
+        fecha: r[1],
+        mm: r[2],
+        obs: OBS_LABELS[r[3]] || 'Mensual histórico'
+      }));
     }
 
-    async function guardarRegistro(e) {
-      if (e) e.preventDefault();
-      const campo_id = parseInt(document.getElementById('r_campo').value);
-      const fecha = document.getElementById('r_fecha').value;
-      const mm = parseFloat(document.getElementById('r_mm').value);
-      const obs = document.getElementById('r_obs').value;
+    let records = [];
+    let barChartInstance = null;
+    let modalChartInstance = null;
+    let mapInstance = null;
+    let markersLayer = null;
+    let mapRangePicker = null;
+    let mapFromDate = '2026-07-01';
+    let mapToDate = '2026-11-17';
+    let mapActivePreset = 'camp';
+    let restoreArmed = false;
 
-      const nuevoRegistro = { id: Date.now(), campo_id, fecha, mm, obs };
+    const STORAGE_KEY = 'agrolluvias_beta_v11';
 
-      if (sb) {
+    function showToast(msg, type = 'success') {
+      const box = document.getElementById('toast-box');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-red-900 text-white border-red-700'
+        : type === 'warn'
+        ? 'bg-amber-800 text-white border-amber-600'
+        : 'bg-emerald-900 text-white border-emerald-700';
+      el.className = `${colors} border px-4 py-3 rounded-xl shadow-lg text-xs font-semibold transition-opacity duration-300 pointer-events-auto`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function loadInitialRecords() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
         try {
-          await sb.from('registros_lluvia').insert([{ campo_id, fecha, milimetros: mm, observaciones: obs }]);
-        } catch (error) { console.error(error); }
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            records = parsed;
+            return;
+          }
+        } catch (e) {}
       }
-
-      REGISTROS_LLUVIA.unshift(nuevoRegistro);
-      alert('¡Registro guardado con éxito!');
-      
-      document.getElementById('r_mm').value = '';
-      document.getElementById('r_obs').value = '';
-      renderTablaRegistros();
+      records = buildFullInitialDataset();
     }
 
-    function renderTablaRegistros() {
-      let html = `
-        <table class="report-table">
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Campo</th>
-              <th>Milímetros</th>
-              <th>Observaciones</th>
-            </tr>
-          </thead>
-          <tbody>
-      `;
+    function saveRecords() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      } catch (e) {}
+      document.getElementById('hdr-count').textContent = records.length.toLocaleString('es-AR');
+    }
 
-      REGISTROS_LLUVIA.forEach(r => {
-        const campoNombre = CAMPOS.find(c => c.id === r.campo_id)?.nombre || 'Desconocido';
-        html += `
-          <tr>
-            <td>${r.fecha}</td>
-            <td><strong>${campoNombre}</strong></td>
-            <td style="color:#0369a1; font-weight:bold;">${r.mm} mm</td>
-            <td>${r.obs || '-'}</td>
-          </tr>
-        `;
+    function handleRestoreClick() {
+      const btn = document.getElementById('btn-restore-base');
+      if (!restoreArmed) {
+        restoreArmed = true;
+        btn.textContent = '¿Confirmar Restauración?';
+        btn.className = 'text-xs bg-red-600 text-white font-bold px-3 py-1.5 rounded-xl transition cursor-pointer';
+        setTimeout(() => {
+          restoreArmed = false;
+          btn.textContent = 'Restaurar Base Inicial';
+          btn.className = 'text-xs bg-red-50 hover:bg-red-100 text-red-700 font-semibold px-3 py-1.5 rounded-xl border border-red-200 transition cursor-pointer';
+        }, 4000);
+        return;
+      }
+      restoreArmed = false;
+      btn.textContent = 'Restaurar Base Inicial';
+      btn.className = 'text-xs bg-red-50 hover:bg-red-100 text-red-700 font-semibold px-3 py-1.5 rounded-xl border border-red-200 transition cursor-pointer';
+      localStorage.removeItem(STORAGE_KEY);
+      loadInitialRecords();
+      saveRecords();
+      renderDashboard();
+      renderHistory();
+      showToast('Base restaurada a los 3.338 registros originales.');
+    }
+
+    function switchTab(tab) {
+      ['dashboard', 'carga', 'mapa', 'historial'].forEach(t => {
+        const panel = document.getElementById('tab-' + t);
+        if (panel) panel.classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('btn-tab-' + t);
+        if (btn) btn.className = (t === tab ? 'tab-active' : 'tab-inactive') + ' px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer';
       });
-      html += '</tbody></table>';
-      document.getElementById('tablaUltimosRegistros').innerHTML = html;
+      if (tab === 'mapa') {
+        setTimeout(initOrUpdateMap, 120);
+      } else if (tab === 'historial') {
+        renderHistory();
+      } else if (tab === 'dashboard') {
+        renderDashboard();
+      }
     }
 
-    // ==========================================
-    // 📊 REPORTES
-    // ==========================================
-    function abrirSeccionReportes() {
-      document.getElementById('secMenuPrincipal').classList.add('hidden');
-      document.getElementById('secReportes').classList.remove('hidden');
-      calcularKPIsYGrafico();
-    }
+    function initSelectors() {
+      const empresas = [...new Set(CAMPOS.map(c => c.empresa))];
+      const dashEmp = document.getElementById('dash-empresa');
+      const singleEmp = document.getElementById('single-empresa');
+      const mapEmp = document.getElementById('map-empresa');
+      dashEmp.innerHTML = '';
+      singleEmp.innerHTML = '';
+      mapEmp.innerHTML = `<option value="ALL">Todas las Firmas (${empresas.length})</option>`;
+      empresas.forEach(emp => {
+        dashEmp.add(new Option(emp, emp));
+        singleEmp.add(new Option(emp, emp));
+        mapEmp.add(new Option(emp, emp));
+      });
+      if (empresas.includes('Rincón de la Laguna')) {
+        dashEmp.value = 'Rincón de la Laguna';
+      }
+      populateDashCampos();
+      populateMapCampos();
+      populateSingleCampos();
+      initMapDatePicker();
 
-    function calcularKPIsYGrafico() {
-      let totalAcumulado = 0;
-      let acumuladoPorCampo = {};
-
-      REGISTROS_LLUVIA.forEach(r => {
-        totalAcumulado += r.mm;
-        if (!acumuladoPorCampo[r.campo_id]) acumuladoPorCampo[r.campo_id] = 0;
-        acumuladoPorCampo[r.campo_id] += r.mm;
+      const histCampo = document.getElementById('hist-campo');
+      CAMPOS.forEach(c => {
+        histCampo.add(new Option(`${c.empresa} — ${c.nombre}`, c.id));
       });
 
-      document.getElementById('kpiAcumuladoGeneral').textContent = `${totalAcumulado.toFixed(1)} mm`;
+      const histYear = document.getElementById('hist-year');
+      for (let y = 2026; y >= 1985; y--) histYear.add(new Option(y, y));
 
-      let maxCampo = '-';
-      let maxMm = 0;
-      for (const [id, mm] of Object.entries(acumuladoPorCampo)) {
-        if (mm > maxMm) {
-          maxMm = mm;
-          maxCampo = CAMPOS.find(c => c.id == id)?.nombre || id;
-        }
+      const multiGrid = document.getElementById('multi-grid');
+      multiGrid.innerHTML = CAMPOS.map(c => `
+        <div class="border border-slate-200 rounded-xl p-2.5 bg-slate-50/70">
+          <div class="text-[10px] font-bold uppercase text-emerald-700 truncate">${c.empresa}</div>
+          <div class="text-xs font-semibold text-slate-800 truncate mb-1.5" title="${c.nombre}">${c.nombre}</div>
+          <input type="number" step="0.1" data-campo-id="${c.id}" placeholder="mm" class="multi-input w-full border border-slate-300 bg-white rounded-lg px-2 py-1 text-xs" />
+        </div>
+      `).join('');
+
+      onModeChange();
+    }
+
+    function populateDashCampos() {
+      const empFilter = document.getElementById('dash-empresa').value;
+      const campoSel = document.getElementById('dash-campo');
+      const prevVal = campoSel.value;
+      const available = CAMPOS.filter(c => c.empresa === empFilter);
+      campoSel.innerHTML = '';
+      campoSel.add(new Option(`Todos los Campos de ${empFilter} (${available.length})`, 'ALL'));
+      available.forEach(c => {
+        campoSel.add(new Option(c.nombre, String(c.id)));
+      });
+      if ([...campoSel.options].some(o => o.value === prevVal)) {
+        campoSel.value = prevVal;
+      } else {
+        campoSel.value = 'ALL';
       }
-      document.getElementById('kpiMejorCampo').textContent = `${maxCampo} (${maxMm} mm)`;
+    }
 
-      const labels = [];
-      const datos = [];
-      for (const [id, mm] of Object.entries(acumuladoPorCampo)) {
-        labels.push(CAMPOS.find(c => c.id == id)?.nombre);
-        datos.push(mm);
+    function onEmpresaFilterChange() {
+      populateDashCampos();
+      renderDashboard();
+    }
+
+    function populateMapCampos() {
+      const empFilter = document.getElementById('map-empresa').value;
+      const campoSel = document.getElementById('map-campo');
+      const prevVal = campoSel.value;
+      const available = empFilter === 'ALL' ? CAMPOS : CAMPOS.filter(c => c.empresa === empFilter);
+      campoSel.innerHTML = '';
+      campoSel.add(new Option(empFilter === 'ALL' ? 'Todos los Campos (16)' : `Todos los Campos de ${empFilter} (${available.length})`, 'ALL'));
+      available.forEach(c => {
+        campoSel.add(new Option(empFilter === 'ALL' ? `${c.empresa} — ${c.nombre}` : c.nombre, String(c.id)));
+      });
+      if ([...campoSel.options].some(o => o.value === prevVal)) {
+        campoSel.value = prevVal;
+      } else {
+        campoSel.value = 'ALL';
       }
+    }
 
-      const ctx = document.getElementById('chartLluvias').getContext('2d');
-      if (chartInstance) chartInstance.destroy();
-      
-      chartInstance = new Chart(ctx, {
-        type: 'bar',
-        data: {
-          labels: labels,
-          datasets: [{
-            label: 'Milímetros Acumulados',
-            data: datos,
-            backgroundColor: '#0ea5e9',
-            borderRadius: 4
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          scales: {
-            y: { beginAtZero: true, title: { display: true, text: 'Milímetros (mm)' } }
+    function onMapEmpresaChange() {
+      populateMapCampos();
+      initOrUpdateMap();
+    }
+
+    function initMapDatePicker() {
+      const input = document.getElementById('map-date-range');
+      if (!input || typeof flatpickr === 'undefined') return;
+      mapRangePicker = flatpickr(input, {
+        mode: 'range',
+        dateFormat: 'Y-m-d',
+        altInput: true,
+        altFormat: 'd/m/Y',
+        locale: 'es',
+        minDate: '2026-07-01',
+        maxDate: '2027-06-30',
+        defaultDate: [mapFromDate, mapToDate],
+        onChange(selectedDates) {
+          if (selectedDates.length === 2) {
+            const fmt = (d) => d.toISOString().slice(0, 10);
+            mapFromDate = fmt(selectedDates[0]);
+            mapToDate = fmt(selectedDates[1]);
+            mapActivePreset = 'custom';
+            syncMapPresetCheckboxes();
+            initOrUpdateMap();
           }
         }
       });
     }
+
+    function syncMapPresetCheckboxes() {
+      document.getElementById('chk-map-7d').checked = mapActivePreset === '7d';
+      document.getElementById('chk-map-30d').checked = mapActivePreset === '30d';
+      document.getElementById('chk-map-camp').checked = mapActivePreset === 'camp';
+    }
+
+    function selectMapPreset(preset) {
+      mapActivePreset = preset;
+      // Fecha de referencia actual de la campaña en curso: 2026-11-17
+      if (preset === '7d') {
+        mapFromDate = '2026-11-10';
+        mapToDate = '2026-11-17';
+      } else if (preset === '30d') {
+        mapFromDate = '2026-10-18';
+        mapToDate = '2026-11-17';
+      } else {
+        mapFromDate = '2026-07-01';
+        mapToDate = '2026-11-17';
+      }
+      syncMapPresetCheckboxes();
+      if (mapRangePicker) {
+        mapRangePicker.setDate([mapFromDate, mapToDate], false);
+      }
+      initOrUpdateMap();
+    }
+
+    function formatDisplayDate(iso) {
+      if (!iso) return '';
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function populateSingleCampos() {
+      const emp = document.getElementById('single-empresa').value;
+      const sel = document.getElementById('single-campo');
+      sel.innerHTML = '';
+      CAMPOS.filter(c => c.empresa === emp).forEach(c => sel.add(new Option(c.nombre, c.id)));
+      checkLinkedRule();
+    }
+
+    function checkLinkedRule() {
+      const cid = parseInt(document.getElementById('single-campo').value);
+      const alertBox = document.getElementById('linked-alert');
+      if (cid === 3) {
+        alertBox.classList.remove('hidden');
+        alertBox.innerHTML = '🔗 <b>Regla Activa:</b> Al guardar en <b>Santa Ana</b>, el registro se duplicará automáticamente en <b>Franca Molina — El Carmen</b>.';
+      } else if (cid === 13) {
+        alertBox.classList.remove('hidden');
+        alertBox.innerHTML = '🔗 <b>Regla 2026 Activa:</b> Si la fecha corresponde a 2026, también se replicará en <b>Cardive — Las Pajas</b>.';
+      } else {
+        alertBox.classList.add('hidden');
+      }
+    }
+
+    function onModeChange() {
+      const mode = document.getElementById('dash-mode').value;
+      const periodSel = document.getElementById('dash-period');
+      periodSel.innerHTML = '';
+      if (mode === 'calendario') {
+        for (let y = 2026; y >= 1985; y--) periodSel.add(new Option(`Año ${y}`, String(y)));
+        periodSel.value = '2026';
+      } else {
+        for (let y = 2026; y >= 1985; y--) periodSel.add(new Option(`Campaña ${y}-${y + 1}`, `${y}-${y + 1}`));
+        periodSel.value = '2026-2027';
+      }
+      renderDashboard();
+    }
+
+    function getMonthsForPeriod(mode, period) {
+      if (mode === 'calendario') {
+        const y = parseInt(period);
+        return Array.from({ length: 12 }, (_, i) => ({
+          year: y,
+          month: i + 1,
+          label: ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'][i]
+        }));
+      } else {
+        const [y1, y2] = period.split('-').map(Number);
+        const m1 = [7,8,9,10,11,12].map(m => ({ year: y1, month: m, label: ['Jul','Ago','Sep','Oct','Nov','Dic'][m-7] }));
+        const m2 = [1,2,3,4,5,6].map(m => ({ year: y2, month: m, label: ['Ene','Feb','Mar','Abr','May','Jun'][m-1] }));
+        return [...m1, ...m2];
+      }
+    }
+
+    function getActiveMonthsSlice(months) {
+      // Fecha de corte actual: Noviembre 2026
+      const curYear = 2026;
+      const curMonth = 11;
+      const isOngoing = months.some(m => m.year > curYear || (m.year === curYear && m.month > curMonth));
+      if (!isOngoing) {
+        return { activeMonths: months, isPartial: false, cutoffLabel: '' };
+      }
+      const active = months.filter(m => m.year < curYear || (m.year === curYear && m.month <= curMonth));
+      const first = active[0];
+      const last = active[active.length - 1];
+      const cutoffLabel = first && last ? `${first.label}–${last.label} ${last.year}` : '';
+      return { activeMonths: active, isPartial: true, cutoffLabel };
+    }
+
+    function computeFieldHistoricalAvg(campoId, mode, allowedMonthNumbers = null) {
+      const fieldRecs = records.filter(r => r.campoId === campoId);
+      if (!fieldRecs.length) return null;
+      const hasPre2026 = fieldRecs.some(x => parseInt(x.fecha.slice(0, 4)) < 2026);
+      const targetMonths = (allowedMonthNumbers && allowedMonthNumbers.length > 0 && allowedMonthNumbers.length < 12)
+        ? new Set(allowedMonthNumbers)
+        : null;
+
+      if (targetMonths) {
+        let sumMonthlyAvgs = 0;
+        let countedMonths = 0;
+        targetMonths.forEach(m => {
+          const byYr = {};
+          fieldRecs.forEach(r => {
+            const y = parseInt(r.fecha.slice(0, 4));
+            const rm = parseInt(r.fecha.slice(5, 7));
+            if (rm !== m) return;
+            if (y === 2026 && hasPre2026) return;
+            byYr[y] = (byYr[y] || 0) + r.mm;
+          });
+          const vals = Object.values(byYr);
+          if (vals.length) {
+            sumMonthlyAvgs += vals.reduce((a, b) => a + b, 0) / vals.length;
+            countedMonths++;
+          }
+        });
+        return countedMonths ? sumMonthlyAvgs : null;
+      }
+
+      const byBucket = {};
+      fieldRecs.forEach(r => {
+        const y = parseInt(r.fecha.slice(0, 4));
+        const m = parseInt(r.fecha.slice(5, 7));
+        if (y === 2026 && hasPre2026) return;
+        const key = mode === 'calendario' ? String(y) : (m >= 7 ? `${y}-${y+1}` : `${y-1}-${y}`);
+        if (!byBucket[key]) byBucket[key] = { sum: 0, months: new Set() };
+        byBucket[key].sum += r.mm;
+        byBucket[key].months.add(m);
+      });
+      const fullBuckets = Object.values(byBucket).filter(b => b.months.size >= 10);
+      const pool = fullBuckets.length ? fullBuckets : Object.values(byBucket);
+      if (!pool.length) return null;
+      return pool.reduce((acc, b) => acc + b.sum, 0) / pool.length;
+    }
+
+    function computeGroupMonthlyAverage(campoIds, monthNumber) {
+      const subset = records.filter(r => campoIds.includes(r.campoId));
+      if (!subset.length) return null;
+      const hasPre2026 = subset.some(r => parseInt(r.fecha.slice(0, 4)) < 2026);
+      const byYearField = {};
+      subset.forEach(r => {
+        const y = parseInt(r.fecha.slice(0, 4));
+        const m = parseInt(r.fecha.slice(5, 7));
+        if (m !== monthNumber) return;
+        if (hasPre2026 && y === 2026) return;
+        const key = `${y}_${r.campoId}`;
+        byYearField[key] = (byYearField[key] || 0) + r.mm;
+      });
+      const vals = Object.values(byYearField);
+      if (!vals.length) return null;
+      return vals.reduce((a, b) => a + b, 0) / vals.length;
+    }
+
+    function computeGroupPeriodAverage(campoIds, monthNumbersList) {
+      let totalAvg = 0;
+      let validMonths = 0;
+      monthNumbersList.forEach(m => {
+        const mAvg = computeGroupMonthlyAverage(campoIds, m);
+        if (mAvg !== null) {
+          totalAvg += mAvg;
+          validMonths++;
+        }
+      });
+      return validMonths > 0 ? totalAvg : null;
+    }
+
+    function computeCurrentKPIs(targetCampos) {
+      const ids = targetCampos.map(c => c.id);
+      const scopeLabel = targetCampos.length === 1 ? targetCampos[0].nombre : `Prom. ${targetCampos[0].empresa}`;
+      document.getElementById('kpi-scope-1').textContent = scopeLabel;
+
+      const avgOverFields = (filterFn) => {
+        const vals = targetCampos.map(c => {
+          const matching = records.filter(r => r.campoId === c.id && filterFn(r));
+          if (!matching.length) return null;
+          return matching.reduce((s, r) => s + r.mm, 0);
+        }).filter(v => v !== null);
+        return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+      };
+
+      // 1. Mes en curso: Noviembre 2026
+      const nov2026 = avgOverFields(r => r.fecha.startsWith('2026-11'));
+      const novHist = computeGroupPeriodAverage(ids, [11]);
+      document.getElementById('kpi-month-val').textContent = nov2026 !== null ? `${nov2026.toFixed(1)} mm` : '0.0 mm';
+      document.getElementById('kpi-month-hist').textContent = `Prom. histórico Nov: ${novHist !== null ? novHist.toFixed(1) + ' mm' : '-'}`;
+
+      // 2. Últimos 30 días: 2026-10-18 a 2026-11-17 (sin valor histórico)
+      const last30d = avgOverFields(r => r.fecha >= '2026-10-18' && r.fecha <= '2026-11-17');
+      document.getElementById('kpi-30d-val').textContent = last30d !== null ? `${last30d.toFixed(1)} mm` : '0.0 mm';
+
+      // 3. Año calendario: 2026 (Ene - Nov)
+      const yr2026 = avgOverFields(r => r.fecha.startsWith('2026-'));
+      const yrHist = computeGroupPeriodAverage(ids, [1,2,3,4,5,6,7,8,9,10,11]);
+      document.getElementById('kpi-year-val').textContent = yr2026 !== null ? `${yr2026.toFixed(1)} mm` : '0.0 mm';
+      document.getElementById('kpi-year-hist').textContent = `Prom. histórico Ene–Nov: ${yrHist !== null ? yrHist.toFixed(1) + ' mm' : '-'}`;
+
+      // 4. Campaña actual: 2026-2027 (Jul 2026 - Nov 2026)
+      const camp2627 = avgOverFields(r => r.fecha >= '2026-07-01' && r.fecha <= '2026-11-30');
+      const campHist = computeGroupPeriodAverage(ids, [7,8,9,10,11]);
+      document.getElementById('kpi-camp-val').textContent = camp2627 !== null ? `${camp2627.toFixed(1)} mm` : '0.0 mm';
+      document.getElementById('kpi-camp-hist').textContent = `Prom. histórico Jul–Nov: ${campHist !== null ? campHist.toFixed(1) + ' mm' : '-'}`;
+    }
+
+    function renderDashboard() {
+      const mode = document.getElementById('dash-mode').value;
+      const period = document.getElementById('dash-period').value;
+      const empFilter = document.getElementById('dash-empresa').value;
+      const campoFilter = document.getElementById('dash-campo').value;
+      const includeHistBar = document.getElementById('toggle-hist-bar').checked;
+      const months = getMonthsForPeriod(mode, period);
+      const { activeMonths, isPartial, cutoffLabel } = getActiveMonthsSlice(months);
+      const allowedMonthNumbers = activeMonths.map(m => m.month);
+
+      const cutoffBadge = document.getElementById('chart-cutoff-badge');
+      const matrixNote = document.getElementById('matrix-cutoff-note');
+      if (isPartial) {
+        cutoffBadge.classList.remove('hidden');
+        cutoffBadge.textContent = `Período parcial en curso (${cutoffLabel})`;
+        matrixNote.textContent = `${empFilter} · Período en curso (${cutoffLabel}): el Promedio a Fecha y el Desvío % comparan exactamente esos ${activeMonths.length} meses.`;
+      } else {
+        cutoffBadge.classList.add('hidden');
+        matrixNote.textContent = `${empFilter} · Período completo (12 meses)`;
+      }
+
+      const firmCampos = CAMPOS.filter(c => c.empresa === empFilter);
+      const targetCampos = campoFilter === 'ALL'
+        ? firmCampos
+        : firmCampos.filter(c => c.id === parseInt(campoFilter));
+
+      computeCurrentKPIs(targetCampos);
+
+      const headHtml = `<tr>
+        <th class="px-3 py-2.5 sticky left-0 bg-slate-100 z-10">Establecimiento (${empFilter})</th>
+        ${months.map(m => `<th class="px-2 py-2.5 text-right">${m.label}</th>`).join('')}
+        <th class="px-3 py-2.5 text-right bg-emerald-50 text-emerald-900">Total</th>
+        <th class="px-3 py-2.5 text-right">${isPartial ? 'Prom. a Fecha' : 'Prom. Hist.'}</th>
+        <th class="px-3 py-2.5 text-right">Desvío</th>
+      </tr>`;
+      document.getElementById('matrix-head').innerHTML = headHtml;
+
+      const rowsData = targetCampos.map(c => {
+        const cRecs = records.filter(r => r.campoId === c.id);
+        const monthlyVals = months.map(m => {
+          const matching = cRecs.filter(r => parseInt(r.fecha.slice(0,4)) === m.year && parseInt(r.fecha.slice(5,7)) === m.month);
+          if (!matching.length) return null;
+          return matching.reduce((s, x) => s + x.mm, 0);
+        });
+        const hasAny = monthlyVals.some(v => v !== null);
+        const total = monthlyVals.reduce((s, v) => s + (v || 0), 0);
+        const histAvg = computeFieldHistoricalAvg(c.id, mode, allowedMonthNumbers);
+        return { campo: c, monthlyVals, hasAny, total, histAvg };
+      });
+
+      document.getElementById('matrix-body').innerHTML = rowsData.map(r => {
+        const devPct = (r.hasAny && r.histAvg) ? (((r.total - r.histAvg) / r.histAvg) * 100) : null;
+        const devBadge = devPct === null ? '<span class="text-slate-300">-</span>' :
+          `<span class="px-1.5 py-0.5 rounded font-semibold ${devPct >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${devPct >= 0 ? '+' : ''}${devPct.toFixed(0)}%</span>`;
+        return `<tr onclick="openFieldModal(${r.campo.id})" class="hover:bg-emerald-50/60 cursor-pointer transition">
+          <td class="px-3 py-2.5 sticky left-0 bg-white font-semibold text-slate-800 whitespace-nowrap">
+            ${r.campo.nombre}
+            <span class="text-[10px] text-slate-400 font-normal block">${r.campo.localidad}</span>
+          </td>
+          ${r.monthlyVals.map(v => `<td class="px-2 py-2.5 text-right ${v === null ? 'text-slate-300' : 'text-slate-700 font-medium'}">${v === null ? '-' : v.toFixed(0)}</td>`).join('')}
+          <td class="px-3 py-2.5 text-right font-bold bg-emerald-50/70 text-emerald-950">${r.hasAny ? r.total.toFixed(0) : '-'}</td>
+          <td class="px-3 py-2.5 text-right text-slate-500">${r.histAvg ? r.histAvg.toFixed(0) : '-'}</td>
+          <td class="px-3 py-2.5 text-right">${devBadge}</td>
+        </tr>`;
+      }).join('');
+
+      // Chart: Monthly rainfall by month for the selected Firm (or specific Field)
+      const targetIds = targetCampos.map(c => c.id);
+      const periodMonthlySeries = months.map((m, idx) => {
+        const vals = rowsData.map(r => r.monthlyVals[idx]).filter(v => v !== null);
+        return vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 : 0;
+      });
+      const histMonthlyAvgs = months.map(m => computeGroupMonthlyAverage(targetIds, m.month));
+      const histTotalAvg = histMonthlyAvgs.reduce((acc, v) => acc + (v || 0), 0);
+      const histToDateAvg = months.reduce((acc, m, idx) => {
+        if (!allowedMonthNumbers.includes(m.month)) return acc;
+        return acc + (histMonthlyAvgs[idx] || 0);
+      }, 0);
+      const hasHistSeries = histMonthlyAvgs.some(v => v !== null);
+
+      // Append historical monthly average row at the bottom of the matrix table
+      if (hasHistSeries) {
+        const histRowHtml = `<tr class="bg-slate-100/90 font-bold text-slate-700 border-t-2 border-slate-300">
+          <td class="px-3 py-2.5 sticky left-0 bg-slate-100 whitespace-nowrap">
+            Promedio Mensual Histórico
+            <span class="text-[10px] text-slate-500 font-normal block">${targetCampos.length === 1 ? targetCampos[0].nombre : empFilter}</span>
+          </td>
+          ${histMonthlyAvgs.map(v => `<td class="px-2 py-2.5 text-right text-slate-600">${v !== null ? v.toFixed(0) : '-'}</td>`).join('')}
+          <td class="px-3 py-2.5 text-right bg-slate-200/70 text-slate-900">${histTotalAvg.toFixed(0)}</td>
+          <td class="px-3 py-2.5 text-right text-slate-600">${histToDateAvg.toFixed(0)}</td>
+          <td class="px-3 py-2.5 text-right text-slate-400">Base</td>
+        </tr>`;
+        document.getElementById('matrix-body').insertAdjacentHTML('beforeend', histRowHtml);
+      }
+
+      const scopeTitle = targetCampos.length === 1 ? `${targetCampos[0].nombre} (${empFilter})` : empFilter;
+      document.getElementById('chart-main-title').textContent = `Lluvias Mensuales por Mes — ${scopeTitle} (${period})`;
+
+      const datasets = [
+        {
+          label: `${scopeTitle} (${period})`,
+          data: periodMonthlySeries,
+          backgroundColor: '#059669',
+          borderRadius: 6
+        }
+      ];
+
+      if (includeHistBar && hasHistSeries) {
+        datasets.push({
+          label: 'Promedio Mensual Histórico',
+          data: histMonthlyAvgs.map(v => v !== null ? Math.round(v * 10) / 10 : 0),
+          backgroundColor: '#cbd5e1',
+          borderRadius: 6
+        });
+      }
+
+      // Custom plugin to draw numeric values on top of every bar
+      const barValueLabelsPlugin = {
+        id: 'barValueLabels',
+        afterDatasetsDraw(chart) {
+          const { ctx } = chart;
+          ctx.save();
+          ctx.font = '600 10px Inter, system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          chart.data.datasets.forEach((dataset, dsIndex) => {
+            const meta = chart.getDatasetMeta(dsIndex);
+            if (!meta.hidden) {
+              meta.data.forEach((bar, index) => {
+                const val = dataset.data[index];
+                if (val !== null && val !== undefined && val > 0) {
+                  ctx.fillStyle = dsIndex === 0 ? '#065f46' : '#475569';
+                  ctx.fillText(Math.round(val), bar.x, bar.y - 3);
+                }
+              });
+            }
+          });
+          ctx.restore();
+        }
+      };
+
+      const ctx = document.getElementById('barChart').getContext('2d');
+      if (barChartInstance) barChartInstance.destroy();
+      barChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: months.map(m => m.label),
+          datasets
+        },
+        plugins: [barValueLabelsPlugin],
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 18 } },
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y} mm`
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { font: { size: 11 } } },
+            y: { beginAtZero: true, ticks: { font: { size: 10 } } }
+          }
+        }
+      });
+    }
+
+    // 3. DATA ENTRY & IMPORT RULES
+    function addRecordWithRules(campoId, fecha, mm, obs) {
+      const nextId = records.length ? Math.max(...records.map(r => r.id)) + 1 : 1;
+      records.push({ id: nextId, campoId, fecha, mm, obs: obs || 'Carga manual' });
+      // Santa Ana (3) -> El Carmen (2)
+      if (campoId === 3) {
+        records.push({ id: nextId + 1, campoId: 2, fecha, mm, obs: (obs ? obs + ' ' : '') + '(Copiado de Santa Ana)' });
+      }
+      // Santa María del Monte (13) in 2026 -> Cardive Las Pajas (10)
+      if (campoId === 13 && fecha.startsWith('2026')) {
+        records.push({ id: nextId + 2, campoId: 10, fecha, mm, obs: (obs ? obs + ' ' : '') + '(Copiado de Santa María del Monte)' });
+      }
+    }
+
+    function saveSingleRecord() {
+      const campoId = parseInt(document.getElementById('single-campo').value);
+      const fecha = document.getElementById('single-fecha').value;
+      const mm = parseFloat(document.getElementById('single-mm').value);
+      const obs = document.getElementById('single-obs').value.trim();
+      if (!fecha || isNaN(mm) || mm < 0) {
+        showToast('Ingresá una fecha y un valor válido en milímetros.', 'error');
+        return;
+      }
+      addRecordWithRules(campoId, fecha, mm, obs);
+      saveRecords();
+      document.getElementById('single-mm').value = '';
+      document.getElementById('single-obs').value = '';
+      renderDashboard();
+      showToast('Registro guardado correctamente.');
+    }
+
+    function saveMultiRecords() {
+      const fecha = document.getElementById('multi-fecha').value;
+      if (!fecha) {
+        showToast('Seleccioná una fecha para el evento.', 'error');
+        return;
+      }
+      const inputs = document.querySelectorAll('.multi-input');
+      let added = 0;
+      inputs.forEach(inp => {
+        const val = parseFloat(inp.value);
+        if (!isNaN(val) && val > 0) {
+          addRecordWithRules(parseInt(inp.dataset.campoId), fecha, val, 'Carga frente de tormenta');
+          inp.value = '';
+          added++;
+        }
+      });
+      if (!added) {
+        showToast('Ingresá al menos un valor de milímetros.', 'warn');
+        return;
+      }
+      saveRecords();
+      renderDashboard();
+      showToast(`Se guardaron ${added} registros para el ${fecha}.`);
+    }
+
+    function normalizeDateStr(raw) {
+      const s = String(raw).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+      return null;
+    }
+
+    function findCampoByName(name) {
+      const clean = String(name).trim().toLowerCase();
+      return CAMPOS.find(c => c.nombre.toLowerCase() === clean || c.nombre.toLowerCase().includes(clean));
+    }
+
+    function processBulkText() {
+      const txt = document.getElementById('bulk-text').value.trim();
+      if (!txt) {
+        showToast('Pegá o subí filas antes de procesar.', 'warn');
+        return;
+      }
+      const lines = txt.split(/\r?\n/);
+      let ok = 0;
+      lines.forEach(line => {
+        const parts = line.split(/\t|;|,/);
+        if (parts.length < 3) return;
+        const campo = findCampoByName(parts[0]);
+        const fecha = normalizeDateStr(parts[1]);
+        const mm = parseFloat(String(parts[2]).replace(',', '.'));
+        if (campo && fecha && !isNaN(mm)) {
+          addRecordWithRules(campo.id, fecha, mm, parts[3] || 'Importación masiva');
+          ok++;
+        }
+      });
+      saveRecords();
+      renderDashboard();
+      document.getElementById('bulk-text').value = '';
+      showToast(`Se importaron ${ok} registros correctamente.`);
+    }
+
+    function handleFileUpload(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const wb = XLSX.read(e.target.result, { type: 'binary' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+          const formatted = rows.slice(1).filter(r => r.length >= 3).map(r => r.join('\t')).join('\n');
+          document.getElementById('bulk-text').value = formatted;
+          showToast('Archivo leído. Revisá los datos y hacé clic en Procesar.');
+        } catch (err) {
+          showToast('No se pudo leer el archivo Excel.', 'error');
+        }
+      };
+      reader.readAsBinaryString(file);
+    }
+
+    // 4. SATELLITE MAP
+    // Campos excluidos del mapa satelital para evitar redundancia en zonas cercanas:
+    // - Estrada Monte: se conserva solo La Florencia (id 6); se excluyen La Lomada (7) y Santa Rita (8)
+    // - Rincón de la Laguna: se conserva solo La Felicitas (id 12); se excluyen Durazno Chico (11) y Santa María del Monte (13)
+    const MAP_EXCLUDED_CAMPOS = new Set([7, 8, 11, 13]);
+
+    function getMapEligibleCampos() {
+      return CAMPOS.filter(c => !MAP_EXCLUDED_CAMPOS.has(c.id));
+    }
+
+    function populateMapCampos() {
+      const empFilter = document.getElementById('map-empresa').value;
+      const campoSel = document.getElementById('map-campo');
+      const prevVal = campoSel.value;
+      const eligible = getMapEligibleCampos();
+      const available = empFilter === 'ALL' ? eligible : eligible.filter(c => c.empresa === empFilter);
+      campoSel.innerHTML = '';
+      campoSel.add(new Option(
+        empFilter === 'ALL' ? `Todos los Campos Principales (${available.length})` : `Todos los Campos de ${empFilter} (${available.length})`,
+        'ALL'
+      ));
+      available.forEach(c => {
+        campoSel.add(new Option(empFilter === 'ALL' ? `${c.empresa} — ${c.nombre}` : c.nombre, String(c.id)));
+      });
+      if ([...campoSel.options].some(o => o.value === prevVal)) {
+        campoSel.value = prevVal;
+      } else {
+        campoSel.value = 'ALL';
+      }
+    }
+
+    function onMapEmpresaChange() {
+      populateMapCampos();
+      initOrUpdateMap();
+    }
+
+    function getFilteredMapCampos() {
+      const empFilter = document.getElementById('map-empresa').value;
+      const campoFilter = document.getElementById('map-campo').value;
+      const eligible = getMapEligibleCampos();
+      let list = empFilter === 'ALL' ? eligible : eligible.filter(c => c.empresa === empFilter);
+      if (campoFilter !== 'ALL') {
+        list = list.filter(c => c.id === parseInt(campoFilter));
+      }
+      return list;
+    }
+
+    function initOrUpdateMap() {
+      if (!mapInstance) {
+        mapInstance = L.map('map').setView([-35.6, -59.8], 6);
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Esri Satellite'
+        }).addTo(mapInstance);
+        markersLayer = L.layerGroup().addTo(mapInstance);
+      }
+      mapInstance.invalidateSize();
+      markersLayer.clearLayers();
+
+      const periodLabel = `${formatDisplayDate(mapFromDate)} al ${formatDisplayDate(mapToDate)}`;
+      document.getElementById('map-period-label').textContent = periodLabel;
+
+      const filteredCampos = getFilteredMapCampos();
+      const rankingRows = [];
+      const bounds = [];
+
+      filteredCampos.forEach(c => {
+        const matching = records.filter(r =>
+          r.campoId === c.id &&
+          r.fecha >= mapFromDate &&
+          r.fecha <= mapToDate
+        );
+        const total = matching.reduce((s, r) => s + r.mm, 0);
+        const eventCount = matching.filter(r => r.mm > 0).length;
+        rankingRows.push({ campo: c, total, eventCount });
+
+        const shortName = c.nombre.replace('San Miguel del Monte - ', '');
+        const marker = L.circleMarker([c.lat, c.lng], {
+          radius: total > 0 ? Math.min(18, Math.max(9, 8 + total / 25)) : 7,
+          fillColor: total > 0 ? '#10b981' : '#64748b',
+          color: '#ffffff',
+          weight: 2,
+          fillOpacity: 0.92
+        }).addTo(markersLayer);
+
+        marker.bindTooltip(`${shortName}: ${total.toFixed(0)} mm`, {
+          permanent: true,
+          direction: 'top',
+          offset: [0, -8],
+          className: total > 0 ? 'rain-pill-label' : 'rain-pill-zero'
+        });
+
+        marker.bindPopup(`
+          <div style="font-family:Inter,sans-serif;min-width:160px">
+            <div style="font-size:10px;font-weight:700;color:#047857;text-transform:uppercase">${c.empresa}</div>
+            <div style="font-size:13px;font-weight:700;color:#0f172a;margin:2px 0">${c.nombre}</div>
+            <div style="font-size:11px;color:#475569">${c.localidad}</div>
+            <div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0;font-size:12px">
+              Acumulado: <b style="color:#059669">${total.toFixed(1)} mm</b> (${eventCount} eventos)
+            </div>
+          </div>
+        `);
+
+        bounds.push([c.lat, c.lng]);
+      });
+
+      if (bounds.length === 1) {
+        mapInstance.setView(bounds[0], 13);
+      } else if (bounds.length > 1) {
+        mapInstance.fitBounds(bounds, { padding: [45, 45], maxZoom: 11 });
+      }
+
+      // Render ranking table sorted descending by accumulated mm
+      rankingRows.sort((a, b) => b.total - a.total);
+      document.getElementById('map-ranking-subtitle').textContent = `Rango analizado: ${periodLabel} (solo campaña 2026-2027 · ${rankingRows.length} campos principales)`;
+      document.getElementById('map-ranking-count').textContent = `${rankingRows.length} establecimientos`;
+
+      document.getElementById('map-ranking-body').innerHTML = rankingRows.map((item, idx) => {
+        const c = item.campo;
+        return `<tr class="hover:bg-emerald-50/60 transition">
+          <td class="px-4 py-2.5 text-center font-bold text-slate-400">${idx + 1}</td>
+          <td class="px-4 py-2.5 text-slate-500 font-medium">${c.empresa}</td>
+          <td class="px-4 py-2.5 font-bold text-slate-800">${c.nombre}</td>
+          <td class="px-4 py-2.5 text-slate-500">${c.localidad}</td>
+          <td class="px-4 py-2.5 text-center text-slate-600">${item.eventCount}</td>
+          <td class="px-4 py-2.5 text-right font-extrabold ${item.total > 0 ? 'text-emerald-700' : 'text-slate-400'}">${item.total.toFixed(1)} mm</td>
+          <td class="px-4 py-2.5 text-center">
+            <button type="button" onclick="focusFieldOnMap(${c.id})" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold px-2.5 py-1 rounded-lg transition cursor-pointer">📍 Ver</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function focusFieldOnMap(campoId) {
+      const c = CAMPOS.find(x => x.id === campoId);
+      if (!c || !mapInstance) return;
+      mapInstance.setView([c.lat, c.lng], 14);
+      document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function resetMapBounds() {
+      initOrUpdateMap();
+    }
+
+    // 5. HISTORY TABLE & FIELD MODAL
+    function renderHistory() {
+      const cid = document.getElementById('hist-campo').value;
+      const yr = document.getElementById('hist-year').value;
+      let list = [...records].sort((a, b) => b.fecha.localeCompare(a.fecha));
+      if (cid !== 'ALL') list = list.filter(r => r.campoId === parseInt(cid));
+      if (yr !== 'ALL') list = list.filter(r => r.fecha.startsWith(yr));
+
+      document.getElementById('hist-count').textContent = `Mostrando ${Math.min(list.length, 300)} de ${list.length} registros`;
+      document.getElementById('hist-body').innerHTML = list.slice(0, 300).map(r => {
+        const c = CAMPOS.find(x => x.id === r.campoId);
+        return `<tr class="hover:bg-slate-50">
+          <td class="px-4 py-2 font-mono text-slate-700">${r.fecha}</td>
+          <td class="px-4 py-2 text-slate-500">${c ? c.empresa : '-'}</td>
+          <td class="px-4 py-2 font-semibold text-slate-800">${c ? c.nombre : '-'}</td>
+          <td class="px-4 py-2 text-right font-bold text-emerald-800">${r.mm} mm</td>
+          <td class="px-4 py-2 text-slate-500">${r.obs}</td>
+          <td class="px-4 py-2 text-center">
+            <button type="button" onclick="deleteRecord(${r.id})" class="text-red-500 hover:text-red-700 font-semibold cursor-pointer">Eliminar</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function deleteRecord(id) {
+      records = records.filter(r => r.id !== id);
+      saveRecords();
+      renderHistory();
+      renderDashboard();
+      showToast('Registro eliminado.');
+    }
+
+    function openFieldModal(campoId) {
+      const c = CAMPOS.find(x => x.id === campoId);
+      if (!c) return;
+      document.getElementById('modal-title').textContent = `${c.empresa} — ${c.nombre}`;
+      document.getElementById('modal-sub').textContent = `Localidad: ${c.localidad} · Promedio mensual histórico`;
+      document.getElementById('field-modal').classList.remove('hidden');
+
+      const cRecs = records.filter(r => r.campoId === campoId);
+      const hasPre2026 = cRecs.some(x => parseInt(x.fecha.slice(0, 4)) < 2026);
+      const monthAvgs = Array.from({ length: 12 }, (_, idx) => {
+        const m = idx + 1;
+        const byYear = {};
+        cRecs.filter(r => parseInt(r.fecha.slice(5, 7)) === m).forEach(r => {
+          const y = parseInt(r.fecha.slice(0, 4));
+          if (hasPre2026 && y === 2026) return;
+          byYear[y] = (byYear[y] || 0) + r.mm;
+        });
+        const vals = Object.values(byYear);
+        return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
+      });
+
+      const ctx = document.getElementById('modalChart').getContext('2d');
+      if (modalChartInstance) modalChartInstance.destroy();
+      modalChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'],
+          datasets: [{
+            label: 'Promedio Mensual Histórico (mm)',
+            data: monthAvgs,
+            borderColor: '#059669',
+            backgroundColor: 'rgba(16, 185, 129, 0.15)',
+            fill: true,
+            tension: 0.3
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function closeModal() {
+      document.getElementById('field-modal').classList.add('hidden');
+    }
+
+    // 6. EXPORT CSV & SQL
+    function exportCSV() {
+      const header = 'empresa,campo,fecha,milimetros,observaciones\n';
+      const body = records.map(r => {
+        const c = CAMPOS.find(x => x.id === r.campoId);
+        return `"${c ? c.empresa : ''}","${c ? c.nombre : ''}",${r.fecha},${r.mm},"${r.obs}"`;
+      }).join('\n');
+      downloadBlob(header + body, 'AgroLluvias_Consolidado.csv', 'text/csv');
+      showToast('Descargando CSV consolidado...');
+    }
+
+    function exportSQL() {
+      const lines = records.map(r => `INSERT INTO registros_lluvia (campo_id, fecha, milimetros, observaciones) VALUES (${r.campoId}, '${r.fecha}', ${r.mm}, '${r.obs.replace(/'/g, "''")}');`);
+      downloadBlob(lines.join('\n'), 'seed_registros_lluvia.sql', 'text/plain');
+      showToast('Descargando script SQL para Supabase...');
+    }
+
+    function downloadBlob(content, filename, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Boot
+    loadInitialRecords();
+    saveRecords();
+    initSelectors();
   </script>
 </body>
 </html>
